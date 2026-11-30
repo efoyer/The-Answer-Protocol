@@ -6,13 +6,10 @@ import (
 	"log"
 	"net"
 	"strings"
-	"sync"
+	"slices"
 )
 
-type NameRegistry struct {
-	names map[string]bool
-	mu	  sync.Mutex
-}
+//execute le programme avec `go run network/server.go network/name_registery.go`
 
 func main(){ // Point d’entrée du programme.
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
@@ -46,42 +43,51 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	// Assure le netoyage du registre a la fin du traitement du client
 	defer func(){
 		if name != ""{
-			registry.mu.Lock()
-			delete(registry.names, name)
-			registry.mu.Unlock()
+			registry.Release(name)
 		}
 	}()
-
+	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
+							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
 	for scan.Scan(){
 		ln := scan.Text()
+		if strings.TrimSpace(ln) == ""{continue}
 		command, other, _ := strings.Cut(ln, " ")
 		subcommand, _, _:= strings.Cut(other, " ")
 		subcommand = strings.ToUpper(subcommand)
 		command = strings.ToUpper(command)
+		arguments := strings.Fields(other)
 
 		val := ""
 		leave := false
-		if name == "" && command != "CONNECT" && command != "QUIT"{
-			val = fmt.Sprintf("The %s command is only accessible when you are logged in.", command)
+
+		if name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
+			if slices.Contains(knownCommand, command){
+				val = fmt.Sprintf("The %s command is only accessible when you are logged in.", command)
+			} else {
+				val = "Unknown command"
+			}
 		}else{
 		switch command{
 			case "QUIT":
-				val = "OK bye"
-				leave = true
+				if len(arguments) == 0{
+					val = "OK bye"
+					leave = true
+				} else {
+					val = "The 'QUIT' command takes no arguments"
+				}
 			case "CONNECT":
-				registry.mu.Lock()
-				n, err := connectCommand(other, registry.names)
+				n, err := connectCommand(other)
 				if err != nil {
 					val = err.Error()
-					registry.mu.Unlock()
 					break
 				}
-				if name != ""{
-					delete(registry.names, name)
+				err = registry.Replace(name, n)
+				if err != nil {
+					val = err.Error()
+					break
 				}
 				name = n
 				val = "OK connected"
-				registry.mu.Unlock()
 			case "LOOK":
 				val = "OK <json-data> (a faire)"
 				
@@ -95,7 +101,11 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 			case "CHAT":
 				val = "OK"
 			case "WHO":
-				val = "OK players=<count>"
+				if len(arguments) == 0{
+					val = fmt.Sprintf("OK players=%d", registry.Count())	
+				} else {
+					val = "The 'WHO' command takes no arguments"
+				}
 			case "GROUP":
 				switch subcommand{
 					case "CREATE":
@@ -145,16 +155,13 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	}
 }
 
-func connectCommand(name string, reg map[string]bool) (string, error) {
+func connectCommand(name string) (string, error) {
 	word := strings.Fields(name)
 	if len(word) > 1 {
 		return "", fmt.Errorf("There are too many arguments")
 	} else if len(word) == 0{
 		return "", fmt.Errorf("Empty name")
-	}else if val, ok := reg[word[0]]; ok && val{
-		return "", fmt.Errorf("ERR 201 NAME_IN_USE")
 	} else {
-		reg[word[0]] = true
 		return word[0], nil
 	}
 }
