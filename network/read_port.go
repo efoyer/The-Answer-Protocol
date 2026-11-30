@@ -6,7 +6,13 @@ import (
 	"log"
 	"net"
 	"strings"
+	"sync"
 )
+
+type NameRegistry struct {
+	names map[string]bool
+	mu	  sync.Mutex
+}
 
 func main(){ // Point d’entrée du programme.
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
@@ -14,19 +20,21 @@ func main(){ // Point d’entrée du programme.
 		log.Fatal(err)
 	}
 	defer ln.Close() // Ferme l’écoute quand main se termine.
-	register_name := make(map[string]bool)
+	//on envoie l'adresse car contient un mutex
+	nameRegistry := &NameRegistry{
+		names: make(map[string]bool),
+	}
 	for { // Répète sans limite pour accepter de nouveaux clients.
 		// Attend un client et récupère sa connexion.
 		conn, err := ln.Accept()
 		if err != nil {
 			log.Fatal(err)
 		}
-
-		go handleConnection(conn, register_name)
+		go handleConnection(conn, nameRegistry)
 	}
 }
 
-func handleConnection(c net.Conn, reg map[string]bool) {
+func handleConnection(c net.Conn, registry *NameRegistry) {
 	defer c.Close()
 	scan := bufio.NewScanner(c)
 	_, err := fmt.Fprintln( c, "OK hello proto=1")
@@ -35,10 +43,12 @@ func handleConnection(c net.Conn, reg map[string]bool) {
 		return
 	}
 	name := ""
-	// Assure le netoyage du registre en cas de KeyInterrupt
+	// Assure le netoyage du registre a la fin du traitement du client
 	defer func(){
 		if name != ""{
-			delete(reg, name)
+			registry.mu.Lock()
+			delete(registry.names, name)
+			registry.mu.Unlock()
 		}
 	}()
 
@@ -59,16 +69,19 @@ func handleConnection(c net.Conn, reg map[string]bool) {
 				val = "OK bye"
 				leave = true
 			case "CONNECT":
-				n, err := connectCommand(other, reg)
+				registry.mu.Lock()
+				n, err := connectCommand(other, registry.names)
 				if err != nil {
 					val = err.Error()
+					registry.mu.Unlock()
 					break
 				}
 				if name != ""{
-					delete(reg, name)
+					delete(registry.names, name)
 				}
 				name = n
 				val = "OK connected"
+				registry.mu.Unlock()
 			case "LOOK":
 				val = "OK <json-data> (a faire)"
 				
