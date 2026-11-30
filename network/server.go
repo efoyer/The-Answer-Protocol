@@ -9,7 +9,7 @@ import (
 	"slices"
 )
 
-//execute le programme avec `go run network/server.go network/name_registery.go`
+//execute le programme avec `go run network/*.go`
 
 func main(){ // Point d’entrée du programme.
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
@@ -51,11 +51,9 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	for scan.Scan(){
 		ln := scan.Text()
 		if strings.TrimSpace(ln) == ""{continue}
-		command, other, _ := strings.Cut(ln, " ")
-		subcommand, _, _:= strings.Cut(other, " ")
-		subcommand = strings.ToUpper(subcommand)
-		command = strings.ToUpper(command)
-		arguments := strings.Fields(other)
+		command, argsText := parseCommand(ln)
+		subcommand, _ := parseCommand(argsText)
+		arguments := strings.Fields(argsText)
 
 		val := ""
 		leave := false
@@ -76,7 +74,7 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 					val = "The 'QUIT' command takes no arguments"
 				}
 			case "CONNECT":
-				n, err := connectCommand(other)
+				n, err := connectCommand(argsText)
 				if err != nil {
 					val = err.Error()
 					break
@@ -92,7 +90,7 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 				val = "OK <json-data> (a faire)"
 				
 			case "MOVE":
-				switch other{
+				switch argsText{
 					case "north":
 						val = "OK room=<room-id> (a faire)"
 					default:
@@ -145,23 +143,12 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 			fmt.Println("Erreur: ", err)
 			return
 		}
-		fmt.Printf("key=%q | value=%q | name=%q\n", command, other, name)
+		fmt.Printf("key=%q | value=%q | name=%q\n", command, argsText, name)
 		if leave {return}
 	}
 	err = scan.Err()
 	if err != nil {
 		fmt.Println("Erreur: ", err)
 		return
-	}
-}
-
-func connectCommand(name string) (string, error) {
-	word := strings.Fields(name)
-	if len(word) > 1 {
-		return "", fmt.Errorf("There are too many arguments")
-	} else if len(word) == 0{
-		return "", fmt.Errorf("Empty name")
-	} else {
-		return word[0], nil
 	}
 }
