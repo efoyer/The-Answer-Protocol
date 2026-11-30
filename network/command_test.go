@@ -4,6 +4,8 @@ import (
 	"testing"
 )
 
+//execute avec 'go test ./network'
+
 func TestConnectCommand(t *testing.T){
 	_, err := connectCommand("")
 	if err == nil {

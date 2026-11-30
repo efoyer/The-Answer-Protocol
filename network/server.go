@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"strings"
+	"unicode/utf8"
 )
 
 //execute le programme avec `go run ./network`
@@ -38,6 +39,7 @@ func main(){ // Point d’entrée du programme.
 func handleConnection(c net.Conn, registry *NameRegistry) {
 	defer c.Close()
 	scan := bufio.NewScanner(c)
+	scan.Buffer(make([]byte, 512), 2048)
 	_, err := fmt.Fprintln( c, "OK hello proto=1")
 	if err != nil {
 		log.Print(err)
@@ -54,9 +56,25 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 
 	for scan.Scan(){
 		ln := scan.Text()
+		if len(ln) > 1024{
+			log.Print(&ProtocolError{
+				code: 2,
+				message: "MESSAGE_TOO_LONG",
+			})
+			return
+		}
+		if !utf8.ValidString(ln){
+			log.Print(&ProtocolError{
+				code: 3,
+				message: "INVALID_UTF8",
+			})
+			return
+		}
 		if strings.TrimSpace(ln) == ""{continue}
 		command, argsText := parseCommand(ln)
+
 		response, leave := handleCommand(session, registry, command, argsText)
+
 		_, err := fmt.Fprintln(c, response)
 		if err != nil {
 			fmt.Println("Erreur: ", err)

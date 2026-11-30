@@ -16,5 +16,5 @@ type ProtocolError struct {
 // 		}
 
 func (e *ProtocolError) Error() string {
-	return fmt.Sprintf("ERR %d %s", e.code, e.message)
+	return fmt.Sprintf("ERR %03d %s", e.code, e.message)
 }

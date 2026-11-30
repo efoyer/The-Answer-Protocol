@@ -1,0 +1,15 @@
+2 MESSAGE_TOO_LONG La commande envoye par le client est trop longue  1024<
+3 INVALID_UTF8 La commande n'est pas encode en utf-8
+
+
+201	NAME_IN_USE	Le nom d’utilisateur demandé est déjà utilisé
+301	NO_EXIT	Direction de déplacement invalide
+401	NOT_IN_GROUP	L’opération de groupe nécessite d’être membre d’un groupe
+402	ALREADY_IN_GROUP	Le joueur appartient déjà à un groupe
+404	ITEM_NOT_FOUND	L’objet demandé n’est pas disponible dans la salle
+404	ITEM_NOT_IN_INVENTORY	L’objet demandé ne se trouve pas dans l’inventaire du joueur
+404	NPC_NOT_FOUND	Le PNJ demandé n’est pas présent dans la salle
+405	NPC_NOT_HOSTILE	Le PNJ ne peut pas être attaqué (ce n’est pas un ennemi)
+406	NO_QUEST_AVAILABLE	Le PNJ ne propose aucune quête ou la quête est déjà terminée
+900	CONNECTION_FAILED	Échec de l’établissement de la connexion
+901	SEND_FAILED	Échec de la transmission du message
