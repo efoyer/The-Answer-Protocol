@@ -2,7 +2,6 @@ package main
 
 import (
 	"sync"
-	"fmt"
 )
 
 type NameRegistry struct {
@@ -21,7 +20,10 @@ func (registry *NameRegistry) Replace(oldName string, newName string) (error){
 	defer registry.mu.Unlock()
 	if oldName == newName {return nil}
 	if registry.names[newName] {
-		return fmt.Errorf("ERR 201 NAME_IN_USE")
+		return &ProtocolError{
+			code: 201,
+			message: "NAME_IN_USE",
+		}
 	}
 	registry.names[newName] = true
 	delete(registry.names, oldName)
