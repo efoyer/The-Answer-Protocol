@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"fmt"
+	"slices"
 )
 
 func parseCommand(line string) (string, string){
@@ -21,4 +22,98 @@ func connectCommand(name string) (string, error) {
 	} else {
 		return word[0], nil
 	}
+}
+
+func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
+
+	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
+							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
+
+	subcommand, _ := parseCommand(argsText)
+	arguments := strings.Fields(argsText)
+
+	val := ""
+	leave := false
+
+	if session.name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
+		if slices.Contains(knownCommand, command){
+			val = fmt.Sprintf("The %s command is only accessible when you are logged in.", command)
+		} else {
+			val = "Unknown command"
+		}
+	}else{
+	switch command{
+		case "QUIT":
+			if len(arguments) == 0{
+				val = "OK bye"
+				leave = true
+			} else {
+				val = "The 'QUIT' command takes no arguments"
+			}
+		case "CONNECT":
+			n, err := connectCommand(argsText)
+			if err != nil {
+				val = err.Error()
+				break
+			}
+			err = registry.Replace(session.name, n)
+			if err != nil {
+				val = err.Error()
+				break
+			}
+			session.name = n
+			val = "OK connected"
+		case "LOOK":
+			val = "OK <json-data> (a faire)"
+			
+		case "MOVE":
+			switch argsText{
+				case "north":
+					val = "OK room=<room-id> (a faire)"
+				default:
+					val = "OK (or not) room <room-id>"
+			}
+		case "CHAT":
+			val = "OK"
+		case "WHO":
+			if len(arguments) == 0{
+				val = fmt.Sprintf("OK players=%d", registry.Count())	
+			} else {
+				val = "The 'WHO' command takes no arguments"
+			}
+		case "GROUP":
+			switch subcommand{
+				case "CREATE":
+					val = "OK group=<group-id> (cmd= GROUP CREATE)"
+				case "INVITE":
+					val = "OK (cmd=GROUP INVITE)"
+				case "JOIN":
+					val = "OK group=<group-id> (cmd=GROUP JOIN)"
+				case "LEAVE":
+					val = "OK (cmd=GROUP LEAVE)"
+				default:
+					val = "Unknown GROUP prefix"
+			}
+		case "TAKE":
+			val = "OK taken=<item-id>"
+		case "DROP":
+			val = "OK dropped=<item-id>"
+		case "INVENTORY":
+			val = "OK [<json-item-list>]"
+		case "TALK":
+			val = "OK <dialogue>"
+		case "ATTACK":
+			val = "OK <combat-result>"
+		case "STATUS":
+			val = "oK {hp, max_hp, status}"
+		case "QUEST":
+			val = "OK <quest-data>"
+		case "QUESTS":
+			val = "OK <quest-list>"
+		default:
+			val = "Unknown command"
+
+		}
+	}
+	return val, leave
 }

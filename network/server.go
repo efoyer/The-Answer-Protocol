@@ -6,10 +6,14 @@ import (
 	"log"
 	"net"
 	"strings"
-	"slices"
 )
 
-//execute le programme avec `go run network/*.go`
+//execute le programme avec `go run ./network`
+
+type Session struct {
+	name string
+}
+
 
 func main(){ // Point d’entrée du programme.
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
@@ -39,111 +43,26 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 		log.Print(err)
 		return
 	}
-	name := ""
+	session := &Session{}
+
 	// Assure le netoyage du registre a la fin du traitement du client
 	defer func(){
-		if name != ""{
-			registry.Release(name)
+		if session.name != ""{
+			registry.Release(session.name)
 		}
 	}()
-	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
-							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
+
 	for scan.Scan(){
 		ln := scan.Text()
 		if strings.TrimSpace(ln) == ""{continue}
 		command, argsText := parseCommand(ln)
-		subcommand, _ := parseCommand(argsText)
-		arguments := strings.Fields(argsText)
-
-		val := ""
-		leave := false
-
-		if name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
-			if slices.Contains(knownCommand, command){
-				val = fmt.Sprintf("The %s command is only accessible when you are logged in.", command)
-			} else {
-				val = "Unknown command"
-			}
-		}else{
-		switch command{
-			case "QUIT":
-				if len(arguments) == 0{
-					val = "OK bye"
-					leave = true
-				} else {
-					val = "The 'QUIT' command takes no arguments"
-				}
-			case "CONNECT":
-				n, err := connectCommand(argsText)
-				if err != nil {
-					val = err.Error()
-					break
-				}
-				err = registry.Replace(name, n)
-				if err != nil {
-					val = err.Error()
-					break
-				}
-				name = n
-				val = "OK connected"
-			case "LOOK":
-				val = "OK <json-data> (a faire)"
-				
-			case "MOVE":
-				switch argsText{
-					case "north":
-						val = "OK room=<room-id> (a faire)"
-					default:
-						val = "OK (or not) room <room-id>"
-				}
-			case "CHAT":
-				val = "OK"
-			case "WHO":
-				if len(arguments) == 0{
-					val = fmt.Sprintf("OK players=%d", registry.Count())	
-				} else {
-					val = "The 'WHO' command takes no arguments"
-				}
-			case "GROUP":
-				switch subcommand{
-					case "CREATE":
-						val = "OK group=<group-id> (cmd= GROUP CREATE)"
-					case "INVITE":
-						val = "OK (cmd=GROUP INVITE)"
-					case "JOIN":
-						val = "OK group=<group-id> (cmd=GROUP JOIN)"
-					case "LEAVE":
-						val = "OK (cmd=GROUP LEAVE)"
-					default:
-						val = "Unknown GROUP prefix"
-				}
-			case "TAKE":
-				val = "OK taken=<item-id>"
-			case "DROP":
-				val = "OK dropped=<item-id>"
-			case "INVENTORY":
-				val = "OK [<json-item-list>]"
-			case "TALK":
-				val = "OK <dialogue>"
-			case "ATTACK":
-				val = "OK <combat-result>"
-			case "STATUS":
-				val = "oK {hp, max_hp, status}"
-			case "QUEST":
-				val = "OK <quest-data>"
-			case "QUESTS":
-				val = "OK <quest-list>"
-			default:
-				val = "Unknown command"
-
-			}
-		}
-		_, err := fmt.Fprintln(c, val)
+		response, leave := handleCommand(session, registry, command, argsText)
+		_, err := fmt.Fprintln(c, response)
 		if err != nil {
 			fmt.Println("Erreur: ", err)
 			return
 		}
-		fmt.Printf("key=%q | value=%q | name=%q\n", command, argsText, name)
+		fmt.Printf("key=%q | value=%q | name=%q\n", command, argsText, session.name)
 		if leave {return}
 	}
 	err = scan.Err()
