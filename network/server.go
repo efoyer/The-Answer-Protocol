@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"log"
 	"net"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -13,6 +15,8 @@ import (
 
 type Session struct {
 	name string
+	conn net.Conn
+	writeMu sync.Mutex
 }
 
 
@@ -24,7 +28,7 @@ func main(){ // Point d’entrée du programme.
 	defer ln.Close() // Ferme l’écoute quand main se termine.
 	//on envoie l'adresse car contient un mutex
 	nameRegistry := &NameRegistry{
-		names: make(map[string]bool),
+		names: make(map[string]*Session),
 	}
 	for { // Répète sans limite pour accepter de nouveaux clients.
 		// Attend un client et récupère sa connexion.
@@ -40,13 +44,15 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	defer c.Close()
 	scan := bufio.NewScanner(c)
 	scan.Buffer(make([]byte, 512), 2048)
-	_, err := fmt.Fprintln( c, "OK hello proto=1")
+	scan.Split(splitTAPLines)
+	
+	session := &Session{conn: c}
+	err := session.Send("OK hello proto=1")
 	if err != nil {
 		log.Print(err)
 		return
 	}
-	session := &Session{}
-
+	
 	// Assure le netoyage du registre a la fin du traitement du client
 	defer func(){
 		if session.name != ""{
@@ -75,7 +81,7 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 
 		response, leave := handleCommand(session, registry, command, argsText)
 
-		_, err := fmt.Fprintln(c, response)
+		err = session.Send(response)
 		if err != nil {
 			fmt.Println("Erreur: ", err)
 			return
@@ -87,5 +93,13 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	if err != nil {
 		fmt.Println("Erreur: ", err)
 		return
+	}
+}
+
+func splitTAPLines(data []byte, atEOF bool) (int, []byte, error) {
+	if atEOF && len(data) > 0 && bytes.IndexByte(data, '\n') == -1{
+		return 0, nil, fmt.Errorf("(splitTAPLines error) missing end of line")
+	}else{
+		return bufio.ScanLines(data, atEOF)
 	}
 }

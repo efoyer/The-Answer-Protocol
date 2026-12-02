@@ -24,8 +24,18 @@ func connectCommand(name string) (string, error) {
 	}
 }
 
-func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
+func validCommandName(command string) bool {
+	if command == "" {return false}
+	for _, char := range command {
+		if char < 'A' || char > 'Z' {return false}
+	}
+	return true
+}
 
+func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
+	if !validCommandName(command){
+		return "Invalid command", false
+	}
 	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
 							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
 
@@ -56,7 +66,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = err.Error()
 				break
 			}
-			err = registry.Replace(session.name, n)
+			err = registry.Replace(session.name, n, session)
 			if err != nil {
 				val = err.Error()
 				break
@@ -74,7 +84,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 					val = "OK (or not) room <room-id>"
 			}
 		case "CHAT":
-			val = "OK"
+			val = handleChat(argsText)
 		case "WHO":
 			if len(arguments) == 0{
 				val = fmt.Sprintf("OK players=%d", registry.Count())	

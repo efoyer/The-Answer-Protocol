@@ -5,7 +5,7 @@ import (
 )
 
 type NameRegistry struct {
-	names map[string]bool
+	names map[string]*Session
 	mu	  sync.Mutex
 }
 
@@ -15,17 +15,18 @@ func (registry *NameRegistry) Release(name string){
 	delete(registry.names, name)
 }
 
-func (registry *NameRegistry) Replace(oldName string, newName string) (error){
+func (registry *NameRegistry) Replace(oldName string, newName string, session *Session) (error){
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	if oldName == newName {return nil}
-	if registry.names[newName] {
+	_, exists := registry.names[newName]
+	if exists{
 		return &ProtocolError{
 			code: 201,
 			message: "NAME_IN_USE",
 		}
 	}
-	registry.names[newName] = true
+	registry.names[newName] = session
 	delete(registry.names, oldName)
 	return nil
 }
@@ -34,4 +35,14 @@ func (registry *NameRegistry) Count() (int){
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	return len(registry.names)
+}
+
+func (registry *NameRegistry) Sessions() []*Session{
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	sessions := []*Session {}
+	for _, session := range registry.names{
+		sessions = append(sessions, session)
+	}
+	return sessions
 }

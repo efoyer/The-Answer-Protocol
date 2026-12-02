@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"strings"
 	"testing"
 )
 
@@ -42,3 +44,34 @@ func TestParseCommand2(t *testing.T){
 		t.Fatalf("parseCommand('WHO'): FAIL -> malformed args.\n  Result: %s   Excepted: ''", argsText)
 	}
 }
+
+func TestSplit(t *testing.T){
+	str := "WHO\nQUIT\n"
+	lecteur := strings.NewReader(str)
+	scan := bufio.NewScanner(lecteur)
+	scan.Split(splitTAPLines)
+	if scan.Scan(){
+		if scan.Text() != "WHO"{
+			t.Fatalf("Unexpected message: got %q, want 'WHO'", scan.Text())
+		}
+	} else {
+		t.Fatalf("Expected first message %q, but scanning stopped (error: %v)", scan.Text(), scan.Err())
+	}
+
+	if scan.Scan(){
+		if scan.Text() != "QUIT"{
+			t.Fatalf("Unexpected message: got %q, want 'QUIT'", scan.Text())
+		}
+	} else {
+		t.Fatalf("Expected second message %q, but scanning stopped (error: %v)", scan.Text(), scan.Err())
+	}
+
+	if scan.Scan(){
+		t.Fatalf("Expected end of input, but got an extra message: %q", scan.Text())
+	}
+
+	if scan.Err() != nil{
+		t.Fatalf("Unexpected scanning error: %v", scan.Err().Error())
+	}
+}
+
