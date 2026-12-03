@@ -43,7 +43,7 @@ func hasControlCharacters (message string) bool {
 	return false
 }
 
-func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
+func handleCommand(session *Session, registry *NameRegistry, command string, argsText string, manager *group.Manager) (string, bool){
 	if !validCommandName(command){
 		return protocol.ErrInvalidCommand.Error(), false
 	}
@@ -98,7 +98,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = protocol.ErrInvalidArguments.Error()
 			}
 		case "GROUP":
-			val = group.HandleGroup(argsText)
+			val = group.HandleGroup(argsText, session.id, manager)
 		case "TAKE":
 			val = "OK taken=<item-id>"
 		case "DROP":

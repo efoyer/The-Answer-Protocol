@@ -10,18 +10,23 @@ import (
 	"sync"
 	"unicode/utf8"
 	"tap/src/protocol"
+	"tap/src/group"
+	
 )
 
 //execute le programme avec `go run ./network`
 
+//ajout d'un id pour fiabiliser les groups car une session peut changer de nom
+//uint64 permet de mettre un nombre forcement positif ou nul et a une taille de 64bits
 type Session struct {
 	name string
 	conn net.Conn
 	writeMu sync.Mutex
+	id uint64
 }
 
-
 func Run(){ // Point d’entrée du programme.
+	var i uint64 = 0
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
 	if err != nil {
 		log.Fatal(err)
@@ -31,23 +36,25 @@ func Run(){ // Point d’entrée du programme.
 	nameRegistry := &NameRegistry{
 		names: make(map[string]*Session),
 	}
+	manager := group.NewManager(1)
 	for { // Répète sans limite pour accepter de nouveaux clients.
 		// Attend un client et récupère sa connexion.
 		conn, err := ln.Accept()
 		if err != nil {
 			log.Fatal(protocol.ErrConnectionFailed.Error())
 		}
-		go handleConnection(conn, nameRegistry)
+		i += 1
+		go handleConnection(conn, nameRegistry, i, manager)
 	}
 }
 
-func handleConnection(c net.Conn, registry *NameRegistry) {
+func handleConnection(c net.Conn, registry *NameRegistry, i uint64, manager *group.Manager) {
 	defer c.Close()
 	scan := bufio.NewScanner(c)
 	scan.Buffer(make([]byte, 512), 2048)
 	scan.Split(splitTAPLines)
 	
-	session := &Session{conn: c}
+	session := &Session{conn: c, id: i}
 	err := session.Send("OK hello proto=1")
 	if err != nil {
 		log.Print(err)
@@ -77,7 +84,7 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 		if strings.TrimSpace(ln) == ""{continue}
 		command, argsText := parseCommand(ln)
 
-		response, leave := handleCommand(session, registry, command, argsText)
+		response, leave := handleCommand(session, registry, command, argsText, manager)
 
 		err = session.Send(response)
 		if err != nil {
