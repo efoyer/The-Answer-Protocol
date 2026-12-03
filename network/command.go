@@ -17,9 +17,9 @@ func parseCommand(line string) (string, string){
 func connectCommand(name string) (string, error) {
 	word := strings.Fields(name)
 	if len(word) > 1 {
-		return "", fmt.Errorf("There are too many arguments")
+		return "", fmt.Errorf("%s", ErrInvalidArguments.Error())
 	} else if len(word) == 0{
-		return "", fmt.Errorf("Empty name")
+		return "", fmt.Errorf("%s", ErrEmptyValue.Error())
 	} else {
 		return word[0], nil
 	}
@@ -55,9 +55,9 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 
 	if session.name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
 		if slices.Contains(knownCommand, command){
-			val = fmt.Sprintf("The %s command is only accessible when you are logged in.", command)
+			val = fmt.Sprintf("The %s command is only accessible when you are logged in.\n%s", command, ErrNotAuthenticated.Error())
 		} else {
-			val = "Unknown command"
+			val = ErrUnknownCommand.Error()
 		}
 	}else{
 	switch command{

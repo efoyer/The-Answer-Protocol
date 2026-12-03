@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sync"
 )
 
@@ -21,10 +22,7 @@ func (registry *NameRegistry) Replace(oldName string, newName string, session *S
 	if oldName == newName {return nil}
 	_, exists := registry.names[newName]
 	if exists{
-		return &ProtocolError{
-			code: 201,
-			message: "NAME_IN_USE",
-		}
+		return fmt.Errorf("%s", ErrNameInUse.Error())
 	}
 	registry.names[newName] = session
 	delete(registry.names, oldName)

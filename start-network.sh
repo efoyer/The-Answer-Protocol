@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+requested_count=${1:-1}
+if (( $# > 1 )) || [[ ! "$requested_count" =~ ^[+-]?[0-9]+$ ]]; then
+    printf 'Usage : %s [nombre de terminaux (entier)]\n' "$0" >&2
+    exit 1
+fi
+
+# Borne le nombre entre 1 et 4, même pour les entiers très longs.
+if [[ "$requested_count" == -* || "$requested_count" =~ ^\+?0+$ ]]; then
+    terminal_count=1
+elif [[ "$requested_count" =~ ^\+?0*([1-4])$ ]]; then
+    terminal_count=${BASH_REMATCH[1]}
+else
+    terminal_count=4
+fi
+
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 for command in go nc xterm xrandr; do
@@ -25,14 +40,14 @@ screen_height=${BASH_REMATCH[2]}
 screen_x=${BASH_REMATCH[3]}
 screen_y=${BASH_REMATCH[4]}
 
-# Grille 2 × 2, avec une place libre pour le terminal du serveur.
+# Grille 2 × 2 pour accueillir jusqu'à quatre terminaux clients.
 # La police 9x15 permet de convertir les dimensions en colonnes et lignes.
 cell_width=$(( (screen_width - 36) / 2 ))
 cell_height=$(( (screen_height - 96) / 2 ))
 columns=$(( (cell_width - 16) / 9 ))
 rows=$(( (cell_height - 40) / 15 ))
 if (( columns < 20 || rows < 5 )); then
-    printf 'L’écran est trop petit pour disposer les trois terminaux.\n' >&2
+    printf 'L’écran est trop petit pour disposer les terminaux.\n' >&2
     exit 1
 fi
 
@@ -44,7 +59,7 @@ fi
 open_clients() {
     for ((attempt = 0; attempt < 150; attempt++)); do
         if nc -z -w 1 localhost 8080 2>/dev/null; then
-            for client in 1 2 3; do
+            for ((client = 1; client <= terminal_count; client++)); do
                 x=$(( screen_x + 12 + ((client - 1) % 2) * (cell_width + 12) ))
                 y=$(( screen_y + 48 + ((client - 1) / 2) * (cell_height + 12) ))
                 xterm -T "Client $client" \

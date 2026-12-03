@@ -1,16 +1,93 @@
-2 MESSAGE_TOO_LONG La commande envoye par le client est trop longue  1024<
-3 INVALID_UTF8 La commande n'est pas encode en utf-8
-4 CONTROL_CHARACTERS_NOT_ALLOWED Caractere de controle detecte dans la commande
+CONVENTION DES ERREURS TAP
+=========================
 
+Format réseau : ERR <code sur trois chiffres> <message>
+Exemple : ERR 201 NAME_IN_USE
+En Go, stocker le code comme un entier ; ProtocolError.Error utilise %03d.
 
-201	NAME_IN_USE	Le nom d’utilisateur demandé est déjà utilisé
-301	NO_EXIT	Direction de déplacement invalide
-401	NOT_IN_GROUP	L’opération de groupe nécessite d’être membre d’un groupe
-402	ALREADY_IN_GROUP	Le joueur appartient déjà à un groupe
-404	ITEM_NOT_FOUND	L’objet demandé n’est pas disponible dans la salle
-404	ITEM_NOT_IN_INVENTORY	L’objet demandé ne se trouve pas dans l’inventaire du joueur
-404	NPC_NOT_FOUND	Le PNJ demandé n’est pas présent dans la salle
-405	NPC_NOT_HOSTILE	Le PNJ ne peut pas être attaqué (ce n’est pas un ennemi)
-406	NO_QUEST_AVAILABLE	Le PNJ ne propose aucune quête ou la quête est déjà terminée
-900	CONNECTION_FAILED	Échec de l’établissement de la connexion
-901	SEND_FAILED	Échec de la transmission du message
+Cette convention conserve les codes de la RFC locale.
+Les lignes [PROJET] sont des extensions proposées à partager avec le groupe.
+Ce fichier est une référence humaine : le serveur ne le charge pas automatiquement.
+
+FAMILLES
+--------
+2xx : identité du joueur (code existant de la RFC).
+3xx : déplacement (code existant de la RFC).
+4xx : requête refusée : syntaxe, arguments, identification ou état du jeu.
+5xx : capacité ou erreur interne du serveur (extension du projet).
+9xx : connexion et transmission (codes existants de la RFC).
+
+Ces codes sont propres à TAP : ce ne sont pas des réponses HTTP.
+Une erreur 4xx ne signifie pas nécessairement un bug du logiciel client :
+elle peut signaler une action impossible dans l'état actuel du jeu.
+Les familles 2xx et 3xx ci-dessous sont aussi des erreurs, jamais des succès.
+Un succès commence par OK ; un événement commence par EVT.
+
+CODES DÉFINIS PAR LA RFC
+-----------------------
+201 NAME_IN_USE              Nom déjà utilisé par une connexion active.
+301 NO_EXIT                  Aucun passage dans la direction demandée.
+401 NOT_IN_GROUP             L'action nécessite d'appartenir à un groupe.
+402 ALREADY_IN_GROUP         Le joueur appartient déjà à un groupe.
+404 ITEM_NOT_FOUND           Objet absent de la salle.
+404 ITEM_NOT_IN_INVENTORY    Objet absent de l'inventaire.
+404 NPC_NOT_FOUND            PNJ absent de la salle.
+405 NPC_NOT_HOSTILE          Ce PNJ ne peut pas être attaqué.
+406 NO_QUEST_AVAILABLE       Aucune quête disponible ou quête déjà terminée.
+900 CONNECTION_FAILED       Échec de l'établissement de la connexion.
+901 SEND_FAILED             Échec d'une transmission.
+
+La RFC attribue 404 à plusieurs messages : conserver ces associations.
+Ne pas renuméroter les codes existants pour rendre les familles plus régulières.
+
+EXTENSIONS PROPOSÉES POUR LE PROJET
+----------------------------------
+400 INVALID_COMMAND                 [PROJET] Nom de commande mal formé.
+403 NOT_AUTHENTICATED               [PROJET] CONNECT doit réussir avant cette commande.
+410 UNKNOWN_COMMAND                 [PROJET] Nom valide, mais commande inconnue.
+413 MESSAGE_TOO_LONG                [PROJET] Contenu de ligne supérieur à 1024 octets, hors fin de ligne.
+415 INVALID_UTF8                    [PROJET] Ligne contenant un encodage UTF-8 invalide.
+422 INVALID_ARGUMENTS               [PROJET] Arguments absents, excessifs ou invalides ; portée CHAT invalide.
+423 CONTROL_CHARACTERS_NOT_ALLOWED  [PROJET] Ligne contenant un caractère de contrôle interdit.
+500 INTERNAL_ERROR                  [PROJET] Échec interne inattendu ; ne pas exposer les détails techniques.
+501 NOT_IMPLEMENTED                 [PROJET] Commande ou portée connue, fonctionnalité indisponible.
+
+CORRESPONDANCE AVEC LE CODE ACTUEL
+--------------------------------
+Ancien 002 MESSAGE_TOO_LONG                -> 413 MESSAGE_TOO_LONG
+Ancien 003 INVALID_UTF8                    -> 415 INVALID_UTF8
+Ancien 004 CONTROL_CHARACTERS_NOT_ALLOWED  -> 423 CONTROL_CHARACTERS_NOT_ALLOWED
+"Invalid command"                         -> 400 INVALID_COMMAND
+"Unknown command"                         -> 410 UNKNOWN_COMMAND
+Commande nécessitant une identification   -> 403 NOT_AUTHENTICATED
+CONNECT sans nom ou avec plusieurs noms   -> 422 INVALID_ARGUMENTS
+WHO ou QUIT avec arguments                -> 422 INVALID_ARGUMENTS
+CHAT sans portée/message ou portée invalide -> 422 INVALID_ARGUMENTS
+"Unknown GROUP prefix"                    -> 422 INVALID_ARGUMENTS
+Réponses provisoires des commandes connues -> 501 NOT_IMPLEMENTED
+CHAT ROOM ou GROUP non implémenté         -> 501 NOT_IMPLEMENTED
+Nom déjà réservé                          -> 201 NAME_IN_USE (inchangé)
+
+CONNEXION ET ENVOI DES ERREURS
+----------------------------
+La RFC indique que les erreurs 4xx permettent de poursuivre le fonctionnement.
+Pour 400, 403, 410 et 422 : répondre puis attendre une autre commande.
+Pour 501 : répondre puis garder la connexion ouverte.
+Pour 413, 415 et 423 : le serveur actuel journalise puis ferme la connexion.
+Cette fermeture est une politique plus stricte du projet, à convenir avec le groupe ;
+elle n'est pas imposée par la famille 4xx et diffère de la récupération générale de la RFC.
+Une erreur de scanner, dont un fragment sans LF à la fin du flux, termine aussi la lecture.
+
+Construire une ProtocolError ne l'envoie pas :
+- log.Print : journal du serveur uniquement ;
+- session.Send : transmission au client, avec vérification de l'erreur d'écriture.
+Ne pas essayer en boucle d'envoyer SEND_FAILED sur une connexion dont l'écriture échoue.
+
+ORDRE CONSEILLÉ POUR MODIFIER LE GO
+---------------------------------
+1. Remplacer les erreurs de validation de connectCommand par 422 INVALID_ARGUMENTS.
+2. Uniformiser les refus communs : syntaxe, commande inconnue, identification.
+3. Uniformiser les arguments de WHO, QUIT et CHAT.
+4. Remplacer les faux succès des fonctions non implémentées par 501 NOT_IMPLEMENTED.
+5. Migrer les codes de journalisation 2, 3 et 4 vers 413, 415 et 423.
+6. Documenter avec le groupe les extensions et la politique de fermeture.

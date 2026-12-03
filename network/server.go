@@ -34,7 +34,7 @@ func main(){ // Point d’entrée du programme.
 		// Attend un client et récupère sa connexion.
 		conn, err := ln.Accept()
 		if err != nil {
-			log.Fatal(err)
+			log.Fatal(ErrConnectionFailed.Error())
 		}
 		go handleConnection(conn, nameRegistry)
 	}
@@ -53,7 +53,6 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 		return
 	}
 	
-	// Assure le netoyage du registre a la fin du traitement du client
 	defer func(){
 		if session.name != ""{
 			registry.Release(session.name)
@@ -63,24 +62,15 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	for scan.Scan(){
 		ln := scan.Text()
 		if len(ln) > 1024{
-			log.Print(&ProtocolError{
-				code: 2,
-				message: "MESSAGE_TOO_LONG",
-			})
+			log.Print(ErrMessageTooLong.Error())
 			return
 		}
 		if !utf8.ValidString(ln){
-			log.Print(&ProtocolError{
-				code: 3,
-				message: "INVALID_UTF8",
-			})
+			log.Print(ErrInvalidUTF8.Error())
 			return
 		}
 		if hasControlCharacters(ln){
-			log.Print(&ProtocolError{
-				code: 4,
-				message: "CONTROL_CHARACTERS_NOT_ALLOWED",
-			})
+			log.Print(ErrControlCharactersNotAllowed.Error())
 			return
 		}
 		if strings.TrimSpace(ln) == ""{continue}

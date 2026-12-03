@@ -25,11 +25,11 @@ func handleChat (argsText string, sessionSender *Session, registry *NameRegistry
 		sendGlobal(message, sessionSender, registry)
 		return "OK"
 	case "GROUP":
-		return "CHAT a GROUP pas encore fait"
+		return ErrNotImplemented.Error()
 	case "ROOM":
-		return "CHAT a ROOM pas encore fait"
+		return ErrNotImplemented.Error()
 	default:
-		return "Unknown scope"
+		return ErrInvalidScope.Error()
 	}
 }
 
@@ -38,7 +38,7 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 	for _, session := range registry.Sessions(){
 		err := session.Send(str)
 		if err != nil {
-			fmt.Printf("Failed to send global chat message: %v\n", err)
+			fmt.Print(ErrSendFailed.Error())
 			continue
 		}
 	}
@@ -47,15 +47,15 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 
 func parseChatArgs (args string) (string, string, error){
 	if args == ""{
-		return "", "", fmt.Errorf("(parseChatArgs error): scope and message missing")
+		return "", "", fmt.Errorf("%s", ErrEmptyValue.Error())
 	}
 	scope, message, _ := strings.Cut(args, " ")
 	if strings.TrimSpace(message) == "" {
-		return "", "", fmt.Errorf("(parseChatArgs error): message missing")
+		return "", "", fmt.Errorf("%s", ErrMessageMissing.Error())
 	}
 	scope = strings.ToUpper(scope)
 	if !slices.Contains(scopes, scope){
-		return "", "", fmt.Errorf("(parseChatArgs error): Invalid scope")
+		return "", "", fmt.Errorf("%s", ErrInvalidScope.Error())
 	   }
 	return scope, message, nil
 }
