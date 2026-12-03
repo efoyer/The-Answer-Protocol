@@ -48,7 +48,6 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
 							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
 
-	subcommand, _ := parseCommand(argsText)
 	arguments := strings.Fields(argsText)
 
 	val := ""
@@ -87,12 +86,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 			val = "OK <json-data> (a faire)"
 			
 		case "MOVE":
-			switch argsText{
-				case "north":
-					val = "OK room=<room-id> (a faire)"
-				default:
-					val = "OK (or not) room <room-id>"
-			}
+			val = ErrNotImplemented.Error()
 		case "CHAT":
 			val = handleChat(argsText, session, registry)
 		case "WHO":
@@ -102,18 +96,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = ErrInvalidArguments.Error()
 			}
 		case "GROUP":
-			switch subcommand{
-				case "CREATE":
-					val = "OK group=<group-id> (cmd= GROUP CREATE)"
-				case "INVITE":
-					val = "OK (cmd=GROUP INVITE)"
-				case "JOIN":
-					val = "OK group=<group-id> (cmd=GROUP JOIN)"
-				case "LEAVE":
-					val = "OK (cmd=GROUP LEAVE)"
-				default:
-					val = "Unknown GROUP prefix"
-			}
+			val = handleGroup(argsText)
 		case "TAKE":
 			val = "OK taken=<item-id>"
 		case "DROP":
