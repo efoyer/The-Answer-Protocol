@@ -1,4 +1,4 @@
-package main
+package network
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"github.com/efoyer/The-Answer-Protocol/src/protocol"
+	"github.com/efoyer/The-Answer-Protocol/src/group"
 )
 
 func parseCommand(line string) (string, string){
@@ -18,9 +20,9 @@ func parseCommand(line string) (string, string){
 func connectCommand(name string) (string, error) {
 	word := strings.Fields(name)
 	if len(word) > 1 {
-		return "", ErrTooArguments
+		return "", protocol.ErrTooArguments
 	} else if len(word) == 0{
-		return "", ErrEmptyValue
+		return "", protocol.ErrEmptyValue
 	} else {
 		return word[0], nil
 	}
@@ -43,7 +45,7 @@ func hasControlCharacters (message string) bool {
 
 func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
 	if !validCommandName(command){
-		return ErrInvalidCommand.Error(), false
+		return protocol.ErrInvalidCommand.Error(), false
 	}
 	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
 							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
@@ -56,9 +58,9 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 	if session.name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
 		if slices.Contains(knownCommand, command){
 			log.Printf("The %s command is only accessible when you are logged in.", command)
-			val = ErrNotAuthenticated.Error()
+			val = protocol.ErrNotAuthenticated.Error()
 		} else {
-			val = ErrUnknownCommand.Error()
+			val = protocol.ErrUnknownCommand.Error()
 		}
 	}else{
 	switch command{
@@ -67,7 +69,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = "OK bye"
 				leave = true
 			} else {
-				val = ErrInvalidArguments.Error()
+				val = protocol.ErrInvalidArguments.Error()
 			}
 		case "CONNECT":
 			n, err := connectCommand(argsText)
@@ -86,17 +88,17 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 			val = "OK <json-data> (a faire)"
 			
 		case "MOVE":
-			val = ErrNotImplemented.Error()
+			val = protocol.ErrNotImplemented.Error()
 		case "CHAT":
 			val = handleChat(argsText, session, registry)
 		case "WHO":
 			if len(arguments) == 0{
 				val = fmt.Sprintf("OK players=%d", registry.Count())	
 			} else {
-				val = ErrInvalidArguments.Error()
+				val = protocol.ErrInvalidArguments.Error()
 			}
 		case "GROUP":
-			val = handleGroup(argsText)
+			val = group.HandleGroup(argsText)
 		case "TAKE":
 			val = "OK taken=<item-id>"
 		case "DROP":
@@ -114,7 +116,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 		case "QUESTS":
 			val = "OK <quest-list>"
 		default:
-			val = ErrUnknownCommand.Error()
+			val = protocol.ErrUnknownCommand.Error()
 
 		}
 	}

@@ -1,7 +1,8 @@
-package main
+package network
 
 import (
 	"sync"
+	"github.com/efoyer/The-Answer-Protocol/src/protocol"
 )
 
 type NameRegistry struct {
@@ -21,7 +22,7 @@ func (registry *NameRegistry) Replace(oldName string, newName string, session *S
 	if oldName == newName {return nil}
 	_, exists := registry.names[newName]
 	if exists{
-		return ErrNameInUse
+		return protocol.ErrNameInUse
 	}
 	registry.names[newName] = session
 	delete(registry.names, oldName)

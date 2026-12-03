@@ -1,10 +1,11 @@
-package main
+package network
 
 import (
 	"fmt"
 	"log"
 	"slices"
 	"strings"
+	"github.com/efoyer/The-Answer-Protocol/src/protocol"
 )
 
 var scopes = []string{"ROOM", "GLOBAL", "GROUP"}
@@ -26,11 +27,11 @@ func handleChat (argsText string, sessionSender *Session, registry *NameRegistry
 		sendGlobal(message, sessionSender, registry)
 		return "OK"
 	case "GROUP":
-		return ErrNotImplemented.Error()
+		return protocol.ErrNotImplemented.Error()
 	case "ROOM":
-		return ErrNotImplemented.Error()
+		return protocol.ErrNotImplemented.Error()
 	default:
-		return ErrInvalidScope.Error()
+		return protocol.ErrInvalidScope.Error()
 	}
 }
 
@@ -40,7 +41,7 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 		err := session.Send(str)
 		if err != nil {
 			log.Printf("error while sending a message to GLOBAL : %v", err.Error())
-			fmt.Print(ErrSendFailed.Error())
+			fmt.Print(protocol.ErrSendFailed.Error())
 			continue
 		}
 	}
@@ -49,15 +50,15 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 
 func parseChatArgs (args string) (string, string, error){
 	if args == ""{
-		return "", "", ErrEmptyValue
+		return "", "", protocol.ErrEmptyValue
 	}
 	scope, message, _ := strings.Cut(args, " ")
 	if strings.TrimSpace(message) == "" {
-		return "", "", ErrMessageMissing
+		return "", "", protocol.ErrMessageMissing
 	}
 	scope = strings.ToUpper(scope)
 	if !slices.Contains(scopes, scope){
-		return "", "", ErrInvalidScope
+		return "", "", protocol.ErrInvalidScope
 	   }
 	return scope, message, nil
 }

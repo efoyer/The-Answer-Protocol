@@ -1,4 +1,4 @@
-package main
+package network
 
 import (
 	"bufio"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+	"github.com/efoyer/The-Answer-Protocol/src/protocol"
 )
 
 //execute le programme avec `go run ./network`
@@ -20,7 +21,7 @@ type Session struct {
 }
 
 
-func main(){ // Point d’entrée du programme.
+func Run(){ // Point d’entrée du programme.
 	ln, err := net.Listen("tcp", ":8080") // Ouvre l’écoute TCP sur le port 8080.
 	if err != nil {
 		log.Fatal(err)
@@ -34,7 +35,7 @@ func main(){ // Point d’entrée du programme.
 		// Attend un client et récupère sa connexion.
 		conn, err := ln.Accept()
 		if err != nil {
-			log.Fatal(ErrConnectionFailed.Error())
+			log.Fatal(protocol.ErrConnectionFailed.Error())
 		}
 		go handleConnection(conn, nameRegistry)
 	}
@@ -62,15 +63,15 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 	for scan.Scan(){
 		ln := scan.Text()
 		if len(ln) > 1024{
-			log.Print(ErrMessageTooLong.Error())
+			log.Print(protocol.ErrMessageTooLong.Error())
 			return
 		}
 		if !utf8.ValidString(ln){
-			log.Print(ErrInvalidUTF8.Error())
+			log.Print(protocol.ErrInvalidUTF8.Error())
 			return
 		}
 		if hasControlCharacters(ln){
-			log.Print(ErrControlCharactersNotAllowed.Error())
+			log.Print(protocol.ErrControlCharactersNotAllowed.Error())
 			return
 		}
 		if strings.TrimSpace(ln) == ""{continue}

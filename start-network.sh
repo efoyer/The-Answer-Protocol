@@ -81,4 +81,4 @@ launcher_pid=$!
 trap 'kill "$launcher_pid" 2>/dev/null || true' EXIT
 
 printf 'Démarrage du serveur (Ctrl+C pour arrêter)…\n'
-go run ./src/network
+go run ./src
