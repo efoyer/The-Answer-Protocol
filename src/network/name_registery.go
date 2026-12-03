@@ -44,3 +44,10 @@ func (registry *NameRegistry) Sessions() []*Session{
 	}
 	return sessions
 }
+
+func (registry *NameRegistry) Find(name string) (*Session, bool){
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	session, found := registry.names[name]
+	return session, found
+}
