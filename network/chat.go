@@ -16,11 +16,32 @@ func (session *Session) Send(message string) error{
 }
 
 
-func handleChat (argsText string) string{
+func handleChat (argsText string, sessionSender *Session, registry *NameRegistry) string{
 	scope, message, err := parseChatArgs(argsText)
 	if err != nil {return err.Error()}
 	fmt.Printf("CHAT command :\n   scope : %s \n   message : %s\n", scope, message)
-	return "Chat delivery not implemented"
+	switch scope {
+	case "GLOBAL":
+		sendGlobal(message, sessionSender, registry)
+		return "OK"
+	case "GROUP":
+		return "CHAT a GROUP pas encore fait"
+	case "ROOM":
+		return "CHAT a ROOM pas encore fait"
+	default:
+		return "Unknown scope"
+	}
+}
+
+func sendGlobal (message string, sessionSender *Session, registry *NameRegistry) {
+	str := fmt.Sprintf("EVT GLOBAL CHAT %s %s", sessionSender.name, message)
+	for _, session := range registry.Sessions(){
+		err := session.Send(str)
+		if err != nil {
+			fmt.Printf("Failed to send global chat message: %v\n", err)
+			continue
+		}
+	}
 }
 
 

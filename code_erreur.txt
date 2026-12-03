@@ -1,5 +1,6 @@
 2 MESSAGE_TOO_LONG La commande envoye par le client est trop longue  1024<
 3 INVALID_UTF8 La commande n'est pas encode en utf-8
+4 CONTROL_CHARACTERS_NOT_ALLOWED Caractere de controle detecte dans la commande
 
 
 201	NAME_IN_USE	Le nom d’utilisateur demandé est déjà utilisé

@@ -76,6 +76,13 @@ func handleConnection(c net.Conn, registry *NameRegistry) {
 			})
 			return
 		}
+		if hasControlCharacters(ln){
+			log.Print(&ProtocolError{
+				code: 4,
+				message: "CONTROL_CHARACTERS_NOT_ALLOWED",
+			})
+			return
+		}
 		if strings.TrimSpace(ln) == ""{continue}
 		command, argsText := parseCommand(ln)
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"fmt"
 	"slices"
+	"unicode"
 )
 
 func parseCommand(line string) (string, string){
@@ -30,6 +31,13 @@ func validCommandName(command string) bool {
 		if char < 'A' || char > 'Z' {return false}
 	}
 	return true
+}
+
+func hasControlCharacters (message string) bool {
+	for _, char := range message{
+		if unicode.IsControl(char) {return true}
+	}
+	return false
 }
 
 func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
@@ -84,7 +92,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 					val = "OK (or not) room <room-id>"
 			}
 		case "CHAT":
-			val = handleChat(argsText)
+			val = handleChat(argsText, session, registry)
 		case "WHO":
 			if len(arguments) == 0{
 				val = fmt.Sprintf("OK players=%d", registry.Count())	
