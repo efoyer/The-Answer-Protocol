@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"sync"
 )
 
@@ -22,7 +21,7 @@ func (registry *NameRegistry) Replace(oldName string, newName string, session *S
 	if oldName == newName {return nil}
 	_, exists := registry.names[newName]
 	if exists{
-		return fmt.Errorf("%s", ErrNameInUse.Error())
+		return ErrNameInUse
 	}
 	registry.names[newName] = session
 	delete(registry.names, oldName)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 )
@@ -38,6 +39,7 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 	for _, session := range registry.Sessions(){
 		err := session.Send(str)
 		if err != nil {
+			log.Printf("error while sending a message to GLOBAL : %v", err.Error())
 			fmt.Print(ErrSendFailed.Error())
 			continue
 		}
@@ -47,15 +49,15 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 
 func parseChatArgs (args string) (string, string, error){
 	if args == ""{
-		return "", "", fmt.Errorf("%s", ErrEmptyValue.Error())
+		return "", "", ErrEmptyValue
 	}
 	scope, message, _ := strings.Cut(args, " ")
 	if strings.TrimSpace(message) == "" {
-		return "", "", fmt.Errorf("%s", ErrMessageMissing.Error())
+		return "", "", ErrMessageMissing
 	}
 	scope = strings.ToUpper(scope)
 	if !slices.Contains(scopes, scope){
-		return "", "", fmt.Errorf("%s", ErrInvalidScope.Error())
+		return "", "", ErrInvalidScope
 	   }
 	return scope, message, nil
 }

@@ -36,6 +36,7 @@ var (
 	ErrInvalidArguments            = &ProtocolError{code: 422, message: "INVALID_ARGUMENTS"}
 	ErrControlCharactersNotAllowed = &ProtocolError{code: 423, message: "CONTROL_CHARACTERS_NOT_ALLOWED"}
 	ErrEmptyValue                  = &ProtocolError{code: 424, message: "EMPTY_VALUE"}
+	ErrTooArguments                = &ProtocolError{code: 425, message: "TOO_ARGUMENTS"}
 	ErrInternalError               = &ProtocolError{code: 500, message: "INTERNAL_ERROR"}
 	ErrNotImplemented              = &ProtocolError{code: 501, message: "NOT_IMPLEMENTED"}
 )

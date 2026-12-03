@@ -1,9 +1,10 @@
 package main
 
 import (
-	"strings"
 	"fmt"
+	"log"
 	"slices"
+	"strings"
 	"unicode"
 )
 
@@ -17,9 +18,9 @@ func parseCommand(line string) (string, string){
 func connectCommand(name string) (string, error) {
 	word := strings.Fields(name)
 	if len(word) > 1 {
-		return "", fmt.Errorf("%s", ErrInvalidArguments.Error())
+		return "", ErrTooArguments
 	} else if len(word) == 0{
-		return "", fmt.Errorf("%s", ErrEmptyValue.Error())
+		return "", ErrEmptyValue
 	} else {
 		return word[0], nil
 	}
@@ -42,7 +43,7 @@ func hasControlCharacters (message string) bool {
 
 func handleCommand(session *Session, registry *NameRegistry, command string, argsText string) (string, bool){
 	if !validCommandName(command){
-		return "Invalid command", false
+		return ErrInvalidCommand.Error(), false
 	}
 	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
 							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS"}
@@ -55,7 +56,8 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 
 	if session.name == "" && command != "CONNECT" && command != "QUIT" && command != ""{
 		if slices.Contains(knownCommand, command){
-			val = fmt.Sprintf("The %s command is only accessible when you are logged in.\n%s", command, ErrNotAuthenticated.Error())
+			log.Printf("The %s command is only accessible when you are logged in.", command)
+			val = ErrNotAuthenticated.Error()
 		} else {
 			val = ErrUnknownCommand.Error()
 		}
@@ -66,7 +68,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = "OK bye"
 				leave = true
 			} else {
-				val = "The 'QUIT' command takes no arguments"
+				val = ErrInvalidArguments.Error()
 			}
 		case "CONNECT":
 			n, err := connectCommand(argsText)
@@ -97,7 +99,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 			if len(arguments) == 0{
 				val = fmt.Sprintf("OK players=%d", registry.Count())	
 			} else {
-				val = "The 'WHO' command takes no arguments"
+				val = ErrInvalidArguments.Error()
 			}
 		case "GROUP":
 			switch subcommand{
@@ -129,7 +131,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 		case "QUESTS":
 			val = "OK <quest-list>"
 		default:
-			val = "Unknown command"
+			val = ErrUnknownCommand.Error()
 
 		}
 	}
