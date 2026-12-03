@@ -5,7 +5,7 @@ import (
 	"log"
 	"slices"
 	"strings"
-	"github.com/efoyer/The-Answer-Protocol/src/protocol"
+	"tap/src/protocol"
 )
 
 var scopes = []string{"ROOM", "GLOBAL", "GROUP"}

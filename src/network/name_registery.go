@@ -2,7 +2,7 @@ package network
 
 import (
 	"sync"
-	"github.com/efoyer/The-Answer-Protocol/src/protocol"
+	"tap/src/protocol"
 )
 
 type NameRegistry struct {

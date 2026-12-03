@@ -1,3 +1,3 @@
-module github.com/efoyer/The-Answer-Protocol
+module tap
 
 go 1.24.0

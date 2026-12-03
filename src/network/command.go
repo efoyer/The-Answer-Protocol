@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-	"github.com/efoyer/The-Answer-Protocol/src/protocol"
-	"github.com/efoyer/The-Answer-Protocol/src/group"
+	"tap/src/protocol"
+	"tap/src/group"
 )
 
 func parseCommand(line string) (string, string){

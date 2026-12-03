@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
-	"github.com/efoyer/The-Answer-Protocol/src/protocol"
+	"tap/src/protocol"
 )
 
 //execute le programme avec `go run ./network`
