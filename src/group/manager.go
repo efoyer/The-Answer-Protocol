@@ -109,10 +109,12 @@ func (manager *Manager) RemovePlayer(playerID uint64) (error){
 	return nil
 }
 
+
+// attention de bien lock les mutex avant de faire appel a la fonction
 func (manager *Manager) deleteGroup(groupId uint64){
 	delete(manager.groups, groupId)
-	for dest, _ := range manager.pendingInvites{
-		if dest == groupId {
+	for dest, id := range manager.pendingInvites{
+		if id == groupId {
 			delete(manager.pendingInvites, dest)
 		}
 	}
@@ -137,6 +139,10 @@ func (manager *Manager) GetGroup(playerId uint64) *Group{
 		if group.members[playerId] {return group}
 	}
 	return nil
+}
+
+func (manager *Manager) GetMemberIDGroupList(group *Group) map[uint64]bool{
+	return group.members
 }
 
 func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (string, error) {
@@ -170,3 +176,6 @@ func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (str
 
 	return "", protocol.ErrNotInGroup
 }
+
+
+

@@ -5,6 +5,7 @@ import (
 	"log"
 	"slices"
 	"strings"
+	"tap/src/group"
 	"tap/src/protocol"
 )
 
@@ -18,7 +19,7 @@ func (session *Session) Send(message string) error{
 }
 
 
-func handleChat (argsText string, sessionSender *Session, registry *NameRegistry) string{
+func handleChat (argsText string, sessionSender *Session, registry *NameRegistry, manager *group.Manager) string{
 	scope, message, err := parseChatArgs(argsText)
 	if err != nil {return err.Error()}
 	fmt.Printf("CHAT command :\n   scope : %s \n   message : %s\n", scope, message)
@@ -27,7 +28,10 @@ func handleChat (argsText string, sessionSender *Session, registry *NameRegistry
 		sendGlobal(message, sessionSender, registry)
 		return "OK"
 	case "GROUP":
-		return protocol.ErrNotImplemented.Error()
+		val, err := sendGroup(message, sessionSender, registry, manager)
+		if err != nil {return err.Error()}
+		return val
+		
 	case "ROOM":
 		return protocol.ErrNotImplemented.Error()
 	default:
@@ -45,6 +49,24 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 			continue
 		}
 	}
+}
+
+func sendGroup (message string, sessionSender *Session, registry *NameRegistry, manager *group.Manager) (string, error){
+	str := fmt.Sprintf("EVT GROUP CHAT %s %s", sessionSender.name, message)
+	group := manager.GetGroup(sessionSender.id)
+	if group == nil {return "", protocol.ErrNotInGroup}
+	members := manager.GetMemberIDGroupList(group)
+	for id := range members{
+		session, exists := registry.FindWithID(id)
+		if !exists {return "", protocol.ErrPlayerNotFound}
+		err := session.Send(str)
+				if err != nil {
+			log.Printf("error while sending a message to GROUP : %v", err.Error())
+			fmt.Print(protocol.ErrSendFailed.Error())
+			continue
+		}
+	}
+	return "OK", nil
 }
 
 

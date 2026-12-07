@@ -51,3 +51,12 @@ func (registry *NameRegistry) Find(name string) (*Session, bool){
 	session, found := registry.names[name]
 	return session, found
 }
+
+func (registry *NameRegistry) FindWithID(id uint64) (*Session, bool){
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	for _, session := range registry.names{
+		if session.id == id {return session, true}
+	}
+	return nil, false
+}

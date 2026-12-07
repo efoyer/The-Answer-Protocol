@@ -90,7 +90,7 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 		case "MOVE":
 			val = protocol.ErrNotImplemented.Error()
 		case "CHAT":
-			val = handleChat(argsText, session, registry)
+			val = handleChat(argsText, session, registry, manager)
 		case "WHO":
 			if len(arguments) == 0{
 				val = fmt.Sprintf("OK players=%d", registry.Count())	
