@@ -8,7 +8,7 @@ import (
 	"tap/src/protocol"
 )
 
-var lstCommand = []string{"CREATE", "INVITE", "JOIN", "LEAVE"}
+var lstCommand = []string{"CREATE", "INVITE", "JOIN", "LEAVE", "SHOW"}
 
 func parseGroupArgs(argsText string) (string, string, error){
 	subCommand, args, _ := strings.Cut(argsText, " ")
@@ -42,6 +42,14 @@ func handleGroup(argsText string, manager *group.Manager, session *Session, regi
 		val, err := inviteGroup(args, manager, session, registry)
 		if err != nil {return err.Error()}
 		return val
+	case "JOIN":
+		val, err := joinGroup(args, manager, registry, session)
+		if err != nil {return err.Error()}
+		return val
+	case "SHOW":
+		val, err := showGroup(manager, registry, session)
+		if err != nil {return err.Error()}
+		return val
 	default:
 		return protocol.ErrNotImplemented.Error()
 	}
@@ -55,4 +63,29 @@ func inviteGroup(name string, manager *group.Manager, LeadSession *Session, regi
 	err = destSession.Send(fmt.Sprintf("EVT GROUP INVITE %s", LeadSession.name))
 	if err != nil {return "", protocol.ErrSendFailed}
 	return "OK", nil
+}
+
+func joinGroup(leaderName string, manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
+	//recupere la session du leader du groupe via le nom
+	leadSession, exists := registry.Find(leaderName)
+	if !exists{
+		return "", protocol.ErrGroupNotFound
+	}
+
+	groupId, err := manager.AddPlayerInGroup(session.id, leadSession.id)
+	if err != nil {return "", err}
+	
+	return fmt.Sprintf("OK group=%d", groupId), nil
+}
+
+func showGroup(manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
+	// Copier les noms sous le verrou, sans lire les noms mutables des sessions.
+	registry.mu.Lock()
+	names := make(map[uint64]string, len(registry.names))
+	for name, member := range registry.names {
+		names[member.id] = name
+	}
+	registry.mu.Unlock()
+
+	return manager.ShowGroup(session.id, names)
 }

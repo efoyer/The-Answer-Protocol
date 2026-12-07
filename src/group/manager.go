@@ -4,6 +4,8 @@ import (
 	"sync"
 	"tap/src/protocol"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 type Manager struct {
@@ -25,7 +27,7 @@ func NewManager(id uint64) *Manager{
 }
 
 //pour faire appel a cette fonction, manager.mu doit etre lock
-func (manager *Manager) searchGroupWithLeader(leaderID uint64) *Group{
+func (manager *Manager) SearchGroupWithLeader(leaderID uint64) *Group{
 	for _, group := range manager.groups{
 		if group.leaderID == leaderID {return group}
 	}
@@ -35,9 +37,9 @@ func (manager *Manager) searchGroupWithLeader(leaderID uint64) *Group{
 func (manager *Manager) InviteGroup(leaderID uint64, inviteID uint64) (error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	group := manager.searchGroupWithLeader(leaderID)
+	group := manager.SearchGroupWithLeader(leaderID)
 	if group == nil {return protocol.ErrNotInGroup}
-	if manager.hasInGroup(inviteID) {return protocol.ErrAlreadyInGroup}
+	if manager.HasInGroup(inviteID) {return protocol.ErrAlreadyInGroup}
 	manager.pendingInvites[inviteID] = group.id
 	return nil
 }
@@ -45,7 +47,7 @@ func (manager *Manager) InviteGroup(leaderID uint64, inviteID uint64) (error) {
 func (manager *Manager) CreateGroup(leaderID uint64) (string, error){
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if manager.hasInGroup(leaderID) {return "", protocol.ErrAlreadyInGroup}
+	if manager.HasInGroup(leaderID) {return "", protocol.ErrAlreadyInGroup}
 	
 	group := &Group{
 		id: manager.i,
@@ -57,9 +59,72 @@ func (manager *Manager) CreateGroup(leaderID uint64) (string, error){
 	return fmt.Sprintf("OK group=%d", group.id), nil
 }
 
-func (manager *Manager) hasInGroup(id uint64)  bool {
+func (manager *Manager) HasInvited(playerId uint64, group *Group) error{
+	if manager.pendingInvites[playerId] != group.id {return protocol.ErrNotInvited}
+	return nil
+}
+
+func (manager *Manager) AddPlayerInGroup(playerId uint64, leadId uint64) (uint, error){
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	// 1- check si l'invite n'est pas deja dans un groupe
+	if manager.HasInGroup(playerId) {return 0, protocol.ErrAlreadyInGroup}
+
+	//2- recupere le groupe du leader
+	group := manager.SearchGroupWithLeader(leadId)
+	if group == nil{return 0, protocol.ErrGroupNotFound}
+
+	//3- check si le joueur est bien invite
+	errInvited := manager.HasInvited(playerId, group)
+	if errInvited != nil {return 0, errInvited}
+
+	group.members[playerId] = true
+	delete(manager.pendingInvites, playerId)
+	return uint(group.id), nil
+}
+
+func (manager *Manager) HasInGroup(id uint64)  bool {
 	for _, group := range manager.groups{
 		if group.members[id] {return true}
 	}
 	return false
+}
+
+func (manager *Manager) GetGroup(playerId uint64) *Group{
+	for _, group := range manager.groups{
+		if group.members[playerId] {return group}
+	}
+	return nil
+}
+
+func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (string, error) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	for _, currentGroup := range manager.groups {
+		if !currentGroup.members[playerID] {
+			continue
+		}
+
+		// Un membre peut encore figurer dans le groupe après sa déconnexion.
+		memberName := func(id uint64) string {
+			if name, found := names[id]; found {
+				return name
+			}
+			return "session#" + strconv.FormatUint(id, 10) + " (déconnectée)"
+		}
+
+		var members []string
+		for id, present := range currentGroup.members {
+			if present {
+				members = append(members, fmt.Sprintf("%q", memberName(id)))
+			}
+		}
+
+		return fmt.Sprintf("OK group=%d leader=%q count=%d members=[%s]",
+			currentGroup.id, memberName(currentGroup.leaderID), len(members),
+			strings.Join(members, ", ")), nil
+	}
+
+	return "", protocol.ErrNotInGroup
 }
