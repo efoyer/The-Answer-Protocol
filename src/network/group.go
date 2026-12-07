@@ -50,6 +50,10 @@ func handleGroup(argsText string, manager *group.Manager, session *Session, regi
 		val, err := showGroup(manager, registry, session)
 		if err != nil {return err.Error()}
 		return val
+	case "LEAVE":
+		val, err := leaveGroup(manager, session)
+		if err != nil {return err.Error()}
+		return val
 	default:
 		return protocol.ErrNotImplemented.Error()
 	}
@@ -72,10 +76,15 @@ func joinGroup(leaderName string, manager *group.Manager, registry *NameRegistry
 		return "", protocol.ErrGroupNotFound
 	}
 
-	groupId, err := manager.AddPlayerInGroup(session.id, leadSession.id)
+	groupId, err := manager.AddPlayer(session.id, leadSession.id)
 	if err != nil {return "", err}
 	
 	return fmt.Sprintf("OK group=%d", groupId), nil
+}
+
+func leaveGroup(manager *group.Manager, session *Session) (string, error){
+	err := manager.RemovePlayer(session.id)
+	return "OK", err
 }
 
 func showGroup(manager *group.Manager, registry *NameRegistry, session *Session) (string, error){

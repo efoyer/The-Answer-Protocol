@@ -64,7 +64,7 @@ func (manager *Manager) HasInvited(playerId uint64, group *Group) error{
 	return nil
 }
 
-func (manager *Manager) AddPlayerInGroup(playerId uint64, leadId uint64) (uint, error){
+func (manager *Manager) AddPlayer(playerId uint64, leadId uint64) (uint, error){
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	// 1- check si l'invite n'est pas deja dans un groupe
@@ -83,9 +83,51 @@ func (manager *Manager) AddPlayerInGroup(playerId uint64, leadId uint64) (uint, 
 	return uint(group.id), nil
 }
 
+func (manager *Manager) RemovePlayer(playerID uint64) (error){
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	if !manager.HasInGroup(playerID) {return protocol.ErrNotInGroup}
+	isLead := manager.isLeader(playerID)
+	group := manager.GetGroup(playerID)
+	delete(group.members, playerID)
+	if len(group.members) == 0 {
+		manager.deleteGroup(group.id)
+		return nil
+	}
+	if isLead{
+		var newLeadId uint64
+		for id, present := range group.members {
+			if present && id != group.leaderID {
+				newLeadId = id
+				break
+			}
+		}
+		group.leaderID = newLeadId
+	}
+	
+	
+	return nil
+}
+
+func (manager *Manager) deleteGroup(groupId uint64){
+	delete(manager.groups, groupId)
+	for dest, _ := range manager.pendingInvites{
+		if dest == groupId {
+			delete(manager.pendingInvites, dest)
+		}
+	}
+}
+
 func (manager *Manager) HasInGroup(id uint64)  bool {
 	for _, group := range manager.groups{
 		if group.members[id] {return true}
+	}
+	return false
+}
+
+func (manager *Manager) isLeader(id uint64) bool{
+	for _, group := range manager.groups{
+		if group.leaderID == id {return true}
 	}
 	return false
 }
