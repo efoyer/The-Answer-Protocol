@@ -106,14 +106,21 @@ func (manager *Manager) removePlayer(playerID uint64) (error){
 		group.leaderID = newLeadId
 	}
 	
-	
 	return nil
 }
-func (manager *Manager) RemovePlayer(playerID uint64) (error){
+func (manager *Manager) RemovePlayer(playerID uint64) ([]uint64, error){
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
+	var receiverID []uint64
+	group := manager.GetGroup(playerID)
 	err := manager.removePlayer(playerID)
-	return err
+	if err != nil {return nil, err}
+	for id, exist := range group.members{
+		if exist{
+			receiverID = append(receiverID, id)
+		}
+	}
+	return receiverID, err
 
 }
 

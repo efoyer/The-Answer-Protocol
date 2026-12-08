@@ -51,11 +51,11 @@ func handleGroup(argsText string, manager *group.Manager, session *Session, regi
 		if err != nil {return err.Error()}
 		return val
 	case "LEAVE":
-		val, err := leaveGroup(manager, session)
+		val, err := leaveGroup(manager, registry, session)
 		if err != nil {return err.Error()}
 		return val
 	default:
-		return protocol.ErrNotImplemented.Error()
+		return protocol.ErrUnknownCommand.Error()
 	}
 }
 
@@ -78,12 +78,16 @@ func joinGroup(leaderName string, manager *group.Manager, registry *NameRegistry
 
 	groupId, err := manager.AddPlayer(session.id, leadSession.id)
 	if err != nil {return "", err}
-	
-	return fmt.Sprintf("OK group=%d", groupId), nil
+	membersIDs, err := manager.MemberIDs(session.id)
+	if err != nil {return "", err}
+	_, err = sendGroup(fmt.Sprintf("EVT GROUP JOIN %s", session.name), membersIDs, session, registry, manager)
+	return fmt.Sprintf("OK group=%d", groupId), err
 }
 
-func leaveGroup(manager *group.Manager, session *Session) (string, error){
-	err := manager.RemovePlayer(session.id)
+func leaveGroup(manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
+	receiverIDs, err := manager.RemovePlayer(session.id)
+	str := fmt.Sprintf("EVT GROUP LEAVE %s", session.name)
+	sendGroup(str, receiverIDs, session, registry, manager)
 	return "OK", err
 }
 
