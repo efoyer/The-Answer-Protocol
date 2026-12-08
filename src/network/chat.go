@@ -53,10 +53,9 @@ func sendGlobal (message string, sessionSender *Session, registry *NameRegistry)
 
 func sendGroup (message string, sessionSender *Session, registry *NameRegistry, manager *group.Manager) (string, error){
 	str := fmt.Sprintf("EVT GROUP CHAT %s %s", sessionSender.name, message)
-	group := manager.GetGroup(sessionSender.id)
-	if group == nil {return "", protocol.ErrNotInGroup}
-	members := manager.GetMemberIDGroupList(group)
-	for id := range members{
+	membersIDs, err := manager.MemberIDs(sessionSender.id)
+	if err != nil {return "", err}
+	for _, id := range membersIDs{
 		session, exists := registry.FindWithID(id)
 		if !exists {return "", protocol.ErrPlayerNotFound}
 		err := session.Send(str)

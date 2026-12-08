@@ -83,9 +83,10 @@ func (manager *Manager) AddPlayer(playerId uint64, leadId uint64) (uint, error){
 	return uint(group.id), nil
 }
 
-func (manager *Manager) RemovePlayer(playerID uint64) (error){
-	manager.mu.Lock()
-	defer manager.mu.Unlock()
+
+// RemovePlayer : prend le verrou, puis appelle removePlayer
+// removePlayer : effectue le travail ; l’appelant doit déjà détenir le verrou
+func (manager *Manager) removePlayer(playerID uint64) (error){
 	if !manager.HasInGroup(playerID) {return protocol.ErrNotInGroup}
 	isLead := manager.isLeader(playerID)
 	group := manager.GetGroup(playerID)
@@ -108,8 +109,22 @@ func (manager *Manager) RemovePlayer(playerID uint64) (error){
 	
 	return nil
 }
+func (manager *Manager) RemovePlayer(playerID uint64) (error){
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	err := manager.removePlayer(playerID)
+	return err
 
+}
 
+func (manager *Manager) Disconnect(playerID uint64) error{
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	delete(manager.pendingInvites, playerID)
+	err := manager.removePlayer(playerID)
+	if err == protocol.ErrNotInGroup {return nil}
+	return err
+}
 // attention de bien lock les mutex avant de faire appel a la fonction
 func (manager *Manager) deleteGroup(groupId uint64){
 	delete(manager.groups, groupId)
@@ -141,8 +156,17 @@ func (manager *Manager) GetGroup(playerId uint64) *Group{
 	return nil
 }
 
-func (manager *Manager) GetMemberIDGroupList(group *Group) map[uint64]bool{
-	return group.members
+func (manager *Manager) MemberIDs(playerID uint64) ([]uint64, error){
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	group := manager.GetGroup(playerID)
+	if group == nil {return nil, protocol.ErrNotInGroup}
+
+	var ids []uint64
+	for memberID, exist := range group.members{
+		if exist {ids = append(ids, memberID)}
+	}
+	return ids, nil
 }
 
 func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (string, error) {

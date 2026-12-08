@@ -65,6 +65,8 @@ func handleConnection(c net.Conn, registry *NameRegistry, i uint64, manager *gro
 		if session.name != ""{
 			registry.Release(session.name)
 		}
+		err := manager.Disconnect(session.id)
+		if err != nil {log.Print(err.Error())}
 	}()
 
 	for scan.Scan(){
