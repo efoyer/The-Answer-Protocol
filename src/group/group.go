@@ -5,3 +5,7 @@ type Group struct {
 	leaderID uint64
 	members map[uint64]bool
 }
+
+type Invitation struct {
+	groupID uint64
+}

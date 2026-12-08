@@ -75,13 +75,14 @@ func inviteGroup(args string, manager *group.Manager, leaderSession *Session, re
 			failedProcess(name, err)
 			continue
 		}
-		err := manager.InviteGroup(leaderSession.id, destSession.id)
+		invitation, err := manager.InviteGroup(leaderSession.id, destSession.id)
 		if err != nil {
 			failedProcess(name, err)
 			continue
 		}
 		err = destSession.Send(fmt.Sprintf("EVT GROUP INVITE %s", leaderSession.name))
 		if err != nil {
+			manager.CancelInvitation(destSession.id, invitation)
 			failedProcess(name, err)
 			continue
 		}

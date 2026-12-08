@@ -12,7 +12,7 @@ type Manager struct {
 	groups map[uint64]*Group
 	i uint64
 	mu sync.Mutex
-	pendingInvites map[uint64]uint64
+	pendingInvites map[uint64]*Invitation
 }
 //groups[id] = group
 //i : compteur pour donner l'idee
@@ -22,7 +22,7 @@ func NewManager(id uint64) *Manager{
 	return &Manager{
 		groups: make(map[uint64]*Group),
 		i: id,
-		pendingInvites: make(map[uint64]uint64),
+		pendingInvites: make(map[uint64]*Invitation),
 	}
 }
 
@@ -34,14 +34,24 @@ func (manager *Manager) SearchGroupWithLeader(leaderID uint64) *Group{
 	return nil
 }
 
-func (manager *Manager) InviteGroup(leaderID uint64, inviteID uint64) (error) {
+func (manager *Manager) InviteGroup(leaderID uint64, inviteID uint64) (*Invitation, error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	group := manager.SearchGroupWithLeader(leaderID)
-	if group == nil {return protocol.ErrNotInGroup}
-	if manager.HasInGroup(inviteID) {return protocol.ErrAlreadyInGroup}
-	manager.pendingInvites[inviteID] = group.id
-	return nil
+	if group == nil {return nil, protocol.ErrNotInGroup}
+	if manager.HasInGroup(inviteID) {return nil, protocol.ErrAlreadyInGroup}
+	invite := &Invitation{groupID: group.id}
+	manager.pendingInvites[inviteID] = invite
+	return invite, nil
+}
+
+func (manager *Manager) CancelInvitation(receiverID uint64, invitation *Invitation){
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	invite, exist := manager.pendingInvites[receiverID]
+	if exist && invite == invitation{
+		delete(manager.pendingInvites, receiverID)
+	}
 }
 
 func (manager *Manager) CreateGroup(leaderID uint64) (string, error){
@@ -60,7 +70,8 @@ func (manager *Manager) CreateGroup(leaderID uint64) (string, error){
 }
 
 func (manager *Manager) HasInvited(playerId uint64, group *Group) error{
-	if manager.pendingInvites[playerId] != group.id {return protocol.ErrNotInvited}
+	invite, exist := manager.pendingInvites[playerId]
+	if !exist || invite.groupID != group.id {return protocol.ErrNotInvited}
 	return nil
 }
 
@@ -145,7 +156,7 @@ func (manager *Manager) Disconnect(playerID uint64) ([]uint64, error){
 func (manager *Manager) deleteGroup(groupId uint64){
 	delete(manager.groups, groupId)
 	for dest, id := range manager.pendingInvites{
-		if id == groupId {
+		if id.groupID == groupId {
 			delete(manager.pendingInvites, dest)
 		}
 	}

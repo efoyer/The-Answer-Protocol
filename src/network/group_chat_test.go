@@ -1,6 +1,5 @@
 package network
 
-
 // pas besoin de dire que c'est pas moi qu'il l'a fait mais au moins c'est precis
 
 import (
@@ -292,8 +291,66 @@ func TestGroupFailedInviteDelivery(t *testing.T) {
 	f.conns["Bob"].writeErr = io.ErrClosedPipe
 	f.expect(t, "Alice", "GROUP INVITE Bob Charlie", "OK invited=[Charlie] failed=[Bob]")
 	f.expectMessages(t, "Charlie", "EVT GROUP INVITE Alice\n")
-	// Ce test vérifie le bilan et la poursuite du traitement. L'annulation de
-	// l'invitation enregistrée avant l'échec d'envoi reste une amélioration reportée.
+	// Bob ne doit pas pouvoir accepter une invitation dont la notification a échoué.
+	f.expect(t, "Bob", "GROUP JOIN Alice", protocol.ErrNotInvited.Error())
+	// Le nettoyage de Bob ne doit pas supprimer l'invitation envoyée à Charlie.
+	f.expect(t, "Charlie", "GROUP JOIN Alice", "OK group=1")
+}
+
+func TestGroupCancelCurrentInvitation(t *testing.T) {
+	f := newGroupChatFixture(t, "Alice", "Bob")
+	f.create(t, "Alice")
+	id := f.players["Bob"].id
+	invitation, err := f.manager.InviteGroup(f.players["Alice"].id, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.manager.CancelInvitation(id, invitation)
+	// Une deuxième annulation doit rester sans effet et ne pas provoquer de panic.
+	f.manager.CancelInvitation(id, invitation)
+	f.expect(t, "Bob", "GROUP JOIN Alice", protocol.ErrNotInvited.Error())
+}
+
+func TestGroupCancelOldInvitationPreservesReplacement(t *testing.T) {
+	for _, leader := range []string{"Alice", "Charlie"} {
+		t.Run("replacement_from_"+leader, func(t *testing.T) {
+			f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+			f.create(t, "Alice")
+			f.create(t, "Charlie")
+			id := f.players["Bob"].id
+			oldInvitation, err := f.manager.InviteGroup(f.players["Alice"].id, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newInvitation, err := f.manager.InviteGroup(f.players[leader].id, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if oldInvitation == nil || newInvitation == nil || oldInvitation == newInvitation {
+				t.Fatal("Successive invitations must have distinct non-nil references")
+			}
+			// Simule l'échec tardif de l'ancien envoi, après son remplacement.
+			// Le cas Alice vérifie notamment deux invitations vers le même groupe.
+			f.manager.CancelInvitation(id, oldInvitation)
+			want := "OK group=1"
+			if leader == "Charlie" {
+				want = "OK group=2"
+			}
+			f.expect(t, "Bob", "GROUP JOIN "+leader, want)
+		})
+	}
+}
+
+func TestGroupCancelInvitationForWrongRecipient(t *testing.T) {
+	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	f.create(t, "Alice")
+	invitation, err := f.manager.InviteGroup(f.players["Alice"].id, f.players["Bob"].id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.manager.CancelInvitation(f.players["Charlie"].id, invitation)
+	f.manager.CancelInvitation(f.players["Bob"].id, nil)
+	f.expect(t, "Bob", "GROUP JOIN Alice", "OK group=1")
 }
 
 func TestGroupInvitationReplacement(t *testing.T) {
@@ -550,7 +607,7 @@ func TestGroupDisconnectNotifiesMembers(t *testing.T) {
 			f := newGroupChatFixture(t, "Bob")
 			// Alice utilisera l'identifiant 50 sur la vraie boucle de connexion.
 			f.manager.CreateGroup(50)
-			if err := f.manager.InviteGroup(50, f.players["Bob"].id); err != nil {
+			if _, err := f.manager.InviteGroup(50, f.players["Bob"].id); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := f.manager.AddPlayer(f.players["Bob"].id, 50); err != nil {
@@ -578,7 +635,7 @@ func TestGroupDisconnectNotifiesMembers(t *testing.T) {
 func TestGroupDisconnectCancelsInvitation(t *testing.T) {
 	f := newGroupChatFixture(t, "Alice")
 	f.create(t, "Alice")
-	if err := f.manager.InviteGroup(f.players["Alice"].id, 50); err != nil {
+	if _, err := f.manager.InviteGroup(f.players["Alice"].id, 50); err != nil {
 		t.Fatal(err)
 	}
 	client, reader, done := startGroupChatClient(t, f, 50)
@@ -593,7 +650,9 @@ func TestGroupDisconnectCancelsInvitation(t *testing.T) {
 func TestGroupLeaveThenDisconnectDoesNotNotifyTwice(t *testing.T) {
 	f := newGroupChatFixture(t, "Bob")
 	f.manager.CreateGroup(f.players["Bob"].id)
-	f.manager.InviteGroup(f.players["Bob"].id, 50)
+	if _, err := f.manager.InviteGroup(f.players["Bob"].id, 50); err != nil {
+		t.Fatal(err)
+	}
 	f.manager.AddPlayer(50, f.players["Bob"].id)
 	client, reader, done := startGroupChatClient(t, f, 50)
 	pipeCommand(t, client, reader, "CONNECT Alice", "OK connected")
@@ -612,7 +671,7 @@ func TestChatGroupDuringJoinAndLeave(t *testing.T) {
 	go func() {
 		<-start
 		for i := 0; i < 50; i++ {
-			if err := f.manager.InviteGroup(a.id, b.id); err != nil {
+			if _, err := f.manager.InviteGroup(a.id, b.id); err != nil {
 				errors <- err
 				return
 			}
