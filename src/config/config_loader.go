@@ -7,17 +7,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-type Vertex struct {
-	X int `yaml:"X"`
-	Y int `yaml:"Y"`
-}
-
 type NPCConfig struct {
 	Name string `yaml:"name"`
 }
 
 type LocationConfig struct {
-	Size Vertex    `yaml:"Size"`
 	NPCS NPCConfig `yaml:"NPCS"`
 }
 

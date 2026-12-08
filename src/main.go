@@ -13,7 +13,7 @@ func main() {
 	}
 
 	for name, loc := range test.Locations {
-		fmt.Printf("%s: size=%v npc=%s\n", name, loc.Size, loc.NPCS.Name)
+		fmt.Printf("%s: npc=%s\n", name, loc.NPCS.Name)
 	}
 	// network.Run()
 }
