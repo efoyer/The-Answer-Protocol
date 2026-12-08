@@ -1,0 +1,13 @@
+locations:
+  Village:
+    Size:
+      X: 64
+      Y: 64
+    NPCS:
+      name: Bernard
+  Forest:
+    Size:
+      X: 32
+      Y: 32
+    NPCS:
+      name: Alice
