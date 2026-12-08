@@ -1,6 +1,6 @@
 package main
 
-import "tap/src/protocol/network"
+import "tap/src/network"
 
 func main(){
 	network.Run()

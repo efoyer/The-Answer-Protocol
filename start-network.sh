@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-requested_count=${1:-1}
-if (( $# > 1 )) || [[ ! "$requested_count" =~ ^[+-]?[0-9]+$ ]]; then
-    printf 'Usage : %s [nombre de terminaux (entier)]\n' "$0" >&2
-    exit 1
-fi
+requested_count=1
+count_provided=false
+auto_connect=false
+for argument in "$@"; do
+    case "$argument" in
+        --connect)
+            auto_connect=true
+            ;;
+        *)
+            if [[ "$count_provided" == true ]] || [[ ! "$argument" =~ ^[+-]?[0-9]+$ ]]; then
+                printf 'Usage : %s [nombre de terminaux (entier)] [--connect]\n' "$0" >&2
+                exit 1
+            fi
+            requested_count=$argument
+            count_provided=true
+            ;;
+    esac
+done
+
+player_names=(alice bob joseph tommy)
 
 # Borne le nombre entre 1 et 4, même pour les entiers très longs.
 if [[ "$requested_count" == -* || "$requested_count" =~ ^\+?0+$ ]]; then
@@ -62,10 +77,18 @@ open_clients() {
             for ((client = 1; client <= terminal_count; client++)); do
                 x=$(( screen_x + 12 + ((client - 1) % 2) * (cell_width + 12) ))
                 y=$(( screen_y + 48 + ((client - 1) / 2) * (cell_height + 12) ))
-                xterm -T "Client $client" \
+                client_title="Client $client"
+                client_command=(nc localhost 8080)
+                if [[ "$auto_connect" == true ]]; then
+                    player_name=${player_names[client - 1]}
+                    client_title+=" - $player_name"
+                    # Envoyer CONNECT, puis conserver la saisie interactive du terminal.
+                    client_command=(bash -c '{ printf "CONNECT %s\n" "$1"; cat; } | nc localhost 8080' tap-client "$player_name")
+                fi
+                xterm -T "$client_title" \
                     -geometry "${columns}x${rows}+${x}+${y}" \
                     -fn 9x15 -bg '#1e1e2e' -fg '#cdd6f4' \
-                    -e nc localhost 8080 &
+                    -e "${client_command[@]}" &
             done
             return
         fi

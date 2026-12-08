@@ -37,6 +37,9 @@ var (
 	ErrControlCharactersNotAllowed = &ProtocolError{code: 423, message: "CONTROL_CHARACTERS_NOT_ALLOWED"}
 	ErrEmptyValue                  = &ProtocolError{code: 424, message: "EMPTY_VALUE"}
 	ErrTooArguments                = &ProtocolError{code: 425, message: "TOO_ARGUMENTS"}
+	ErrPlayerNotFound              = &ProtocolError{code: 426, message: "PLAYER_NOT_FOUND"}
+	ErrGroupNotFound               = &ProtocolError{code: 427, message: "GROUP_NOT_FOUND"}
+	ErrNotInvited                  = &ProtocolError{code: 427, message: "NOT_INVITED"}
 	ErrInternalError               = &ProtocolError{code: 500, message: "INTERNAL_ERROR"}
 	ErrNotImplemented              = &ProtocolError{code: 501, message: "NOT_IMPLEMENTED"}
 )
