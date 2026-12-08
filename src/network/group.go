@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"tap/src/group"
@@ -13,14 +14,14 @@ var lstCommand = []string{"CREATE", "INVITE", "JOIN", "LEAVE", "SHOW"}
 func parseGroupArgs(argsText string) (string, string, error){
 	subCommand, args, _ := strings.Cut(argsText, " ")
 	argsFields := strings.Fields(args)
-	if len(argsFields) > 1{
+	subCommand = strings.ToUpper(subCommand)
+	if len(argsFields) > 1 && subCommand != "INVITE"{
 		return "", "", protocol.ErrTooArguments
 	}
-	subCommand = strings.ToUpper(subCommand)
 	if !slices.Contains(lstCommand, subCommand){
 		return "", "", protocol.ErrInvalidCommand
 	}
-	if (subCommand == "CREATE" || subCommand == "LEAVE") && strings.TrimSpace(args) != ""{
+	if (subCommand == "CREATE" || subCommand == "LEAVE" || subCommand == "SHOW") && strings.TrimSpace(args) != ""{
 		return "", "", protocol.ErrInvalidArguments
 	}
 	if (subCommand == "INVITE" || subCommand == "JOIN") && strings.TrimSpace(args) == "" {
@@ -59,14 +60,35 @@ func handleGroup(argsText string, manager *group.Manager, session *Session, regi
 	}
 }
 
-func inviteGroup(name string, manager *group.Manager, LeadSession *Session, registry *NameRegistry) (string, error){
-	destSession , exists := registry.Find(name)
-	if !exists {return "", protocol.ErrPlayerNotFound}
-	err := manager.InviteGroup(LeadSession.id, destSession.id)
-	if err != nil {return "", err}
-	err = destSession.Send(fmt.Sprintf("EVT GROUP INVITE %s", LeadSession.name))
-	if err != nil {return "", protocol.ErrSendFailed}
-	return "OK", nil
+func inviteGroup(args string, manager *group.Manager, leaderSession *Session, registry *NameRegistry) (string, error){
+	names := strings.Fields(args)
+	var invited []string
+	var failed []string
+	failedProcess := func(name string, err error){
+		log.Printf("%v with %s", err, name)
+		failed = append(failed, name)
+	}
+	for _, name := range names{
+		destSession , exists := registry.Find(name)
+		if !exists {
+			err := protocol.ErrPlayerNotFound
+			failedProcess(name, err)
+			continue
+		}
+		err := manager.InviteGroup(leaderSession.id, destSession.id)
+		if err != nil {
+			failedProcess(name, err)
+			continue
+		}
+		err = destSession.Send(fmt.Sprintf("EVT GROUP INVITE %s", leaderSession.name))
+		if err != nil {
+			failedProcess(name, err)
+			continue
+		}
+		invited = append(invited, name)
+	}
+	str := fmt.Sprintf("OK invited=%v failed=%v", invited, failed)
+	return str, nil
 }
 
 func joinGroup(leaderName string, manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
@@ -80,14 +102,15 @@ func joinGroup(leaderName string, manager *group.Manager, registry *NameRegistry
 	if err != nil {return "", err}
 	membersIDs, err := manager.MemberIDs(session.id)
 	if err != nil {return "", err}
-	_, err = sendGroup(fmt.Sprintf("EVT GROUP JOIN %s", session.name), membersIDs, session, registry, manager)
+	_, err = sendGroup(fmt.Sprintf("EVT GROUP JOIN %s", session.name), membersIDs, registry)
 	return fmt.Sprintf("OK group=%d", groupId), err
 }
 
 func leaveGroup(manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
 	receiverIDs, err := manager.RemovePlayer(session.id)
+	if err != nil {return "", err}
 	str := fmt.Sprintf("EVT GROUP LEAVE %s", session.name)
-	sendGroup(str, receiverIDs, session, registry, manager)
+	sendGroup(str, receiverIDs, registry)
 	return "OK", err
 }
 

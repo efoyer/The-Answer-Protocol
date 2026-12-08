@@ -65,8 +65,13 @@ func handleConnection(c net.Conn, registry *NameRegistry, i uint64, manager *gro
 		if session.name != ""{
 			registry.Release(session.name)
 		}
-		err := manager.Disconnect(session.id)
+		receiverID, err := manager.Disconnect(session.id)
 		if err != nil {log.Print(err.Error())}
+		str := fmt.Sprintf("EVT GROUP LEAVE %s", session.name)
+		_, err = sendGroup(str, receiverID, registry)
+		if err != nil {
+			log.Print(err.Error())
+			return}
 	}()
 
 	for scan.Scan(){

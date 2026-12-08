@@ -124,13 +124,22 @@ func (manager *Manager) RemovePlayer(playerID uint64) ([]uint64, error){
 
 }
 
-func (manager *Manager) Disconnect(playerID uint64) error{
+func (manager *Manager) Disconnect(playerID uint64) ([]uint64, error){
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
+	var receiverID []uint64
+
+	group := manager.GetGroup(playerID)
 	delete(manager.pendingInvites, playerID)
 	err := manager.removePlayer(playerID)
-	if err == protocol.ErrNotInGroup {return nil}
-	return err
+	if err == protocol.ErrNotInGroup {return nil, nil}
+	if err != nil {return nil, err}
+	for id, exist := range group.members{
+	if exist{
+		receiverID = append(receiverID, id)
+		}
+	}
+	return receiverID, err
 }
 // attention de bien lock les mutex avant de faire appel a la fonction
 func (manager *Manager) deleteGroup(groupId uint64){

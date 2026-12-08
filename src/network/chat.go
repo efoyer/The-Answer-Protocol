@@ -57,7 +57,10 @@ func sendGroupChat (message string, sessionSender *Session, registry *NameRegist
 	if err != nil {return "", err}
 	for _, id := range membersIDs{
 		session, exists := registry.FindWithID(id)
-		if !exists {return "", protocol.ErrPlayerNotFound}
+		if !exists {
+			log.Print(protocol.ErrPlayerNotFound)
+			continue
+		}
 		err := session.Send(str)
 				if err != nil {
 			log.Printf("error while sending a message to GROUP : %v", err.Error())
@@ -68,10 +71,10 @@ func sendGroupChat (message string, sessionSender *Session, registry *NameRegist
 	return "OK", nil
 }
 
-func sendGroup (message string,receiverIDs []uint64, sessionSender *Session, registry *NameRegistry, manager *group.Manager) (string, error){
+func sendGroup (message string,receiverIDs []uint64, registry *NameRegistry) (string, error){
 	for _, id := range receiverIDs{
 		session, exists := registry.FindWithID(id)
-		if !exists {return "", protocol.ErrPlayerNotFound}
+		if !exists {continue}
 		err := session.Send(message)
 				if err != nil {
 			log.Printf("error while sending a message to GROUP : %v", err.Error())
