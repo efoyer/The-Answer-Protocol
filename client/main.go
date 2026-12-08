@@ -70,19 +70,36 @@ func event() fyne.CanvasObject {
 	)
 }
 
+
 func chatroom() fyne.CanvasObject {
 	chatTitle := TextAlign("Chat")
 
-	chat := widget.NewLabel("CHATROOM")
+	chat := widget.NewMultiLineEntry()
+	chat.SetText("Bienvenue dans le chat !")
+	chat.Disable()
+
+	messageInput := widget.NewEntry()
+	messageInput.SetPlaceHolder("Écrire un message...")
+
+	sendButton := widget.NewButton("Envoyer", nil)
+
+	inputArea := container.NewBorder(
+		nil,
+		nil,
+		nil,
+		sendButton,
+		messageInput,
+	)
 
 	return container.NewBorder(
 		chatTitle,
-		nil,
+		inputArea,
 		nil,
 		nil,
 		chat,
 	)
 }
+
 
 func actionButton() fyne.CanvasObject {
 	actions := container.NewHBox(
@@ -90,11 +107,36 @@ func actionButton() fyne.CanvasObject {
 		widget.NewButton("MOVE", nil),
 		widget.NewButton("TAKE", nil),
 		widget.NewButton("DROP", nil),
+		widget.NewButton("TALK", nil),
+		widget.NewButton("ATTACK", nil),
+		widget.NewButton("STATUS", nil),
+		widget.NewButton("QUEST", nil),
+		widget.NewButton("QUESTS", nil),
+		widget.NewButton("WHO", nil),
+		widget.NewButton("GROUP", nil),
+		widget.NewButton("QUIT", nil),
 	)
 	return actions
 }
 
 func main() {
+	conn, err := connectToServer()
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close()
+	network := newNetwork(conn)
+	message, err := network.readMessage()
+	if err != nil {
+		panic(err)
+	}
+	println("Serveur :", message)
+	err = network.SendCommand("CONNECT tommy")
+	err = network.SendCommand("CHAT GLOBAL Bonjour tout le monde !")
+	if err != nil {
+		panic(err)
+	}
+
 	a := app.New()
 	w := a.NewWindow("TAP answer proto")
 
