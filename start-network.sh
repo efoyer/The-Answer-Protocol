@@ -4,14 +4,18 @@ set -euo pipefail
 requested_count=1
 count_provided=false
 auto_connect=false
+gui_mode=false
 for argument in "$@"; do
     case "$argument" in
         --connect)
             auto_connect=true
             ;;
+        --gui)
+            gui_mode=true
+            ;;
         *)
             if [[ "$count_provided" == true ]] || [[ ! "$argument" =~ ^[+-]?[0-9]+$ ]]; then
-                printf 'Usage : %s [nombre de terminaux (entier)] [--connect]\n' "$0" >&2
+                printf 'Usage : %s [nombre de terminaux (entier)] [--connect] [--gui]\n' "$0" >&2
                 exit 1
             fi
             requested_count=$argument
@@ -29,6 +33,12 @@ elif [[ "$requested_count" =~ ^\+?0*([1-4])$ ]]; then
     terminal_count=${BASH_REMATCH[1]}
 else
     terminal_count=4
+fi
+
+if [[ "$gui_mode" == true ]]; then
+    # Deux clients distincts : alice dans le terminal, tommy dans le GUI existant.
+    terminal_count=1
+    auto_connect=true
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -73,6 +83,10 @@ fi
 
 open_clients() {
     for ((attempt = 0; attempt < 150; attempt++)); do
+        if [[ -n "${server_pid:-}" ]] && ! kill -0 "$server_pid" 2>/dev/null; then
+            printf 'Le serveur s’est arrêté avant l’ouverture des clients.\n' >&2
+            return 1
+        fi
         if nc -z -w 1 localhost 8080 2>/dev/null; then
             for ((client = 1; client <= terminal_count; client++)); do
                 x=$(( screen_x + 12 + ((client - 1) % 2) * (cell_width + 12) ))
@@ -98,6 +112,44 @@ open_clients() {
     printf 'Le serveur tarde à démarrer : aucun terminal client ouvert.\n' >&2
     return 1
 }
+
+if [[ "$gui_mode" == true ]]; then
+    # Compiler avant de lancer les processus permet de signaler les erreurs du GUI
+    # immédiatement et d'arrêter directement les exécutables avec le script.
+    launch_directory=$(mktemp -d)
+    server_pid=
+    gui_pid=
+    cleanup_gui() {
+        if [[ -n "$gui_pid" ]]; then
+            kill "$gui_pid" 2>/dev/null || true
+            wait "$gui_pid" 2>/dev/null || true
+        fi
+        if [[ -n "$server_pid" ]]; then
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+        fi
+        rm -f -- "$launch_directory/server" "$launch_directory/gui"
+        rmdir -- "$launch_directory"
+    }
+    trap cleanup_gui EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    printf 'Compilation du serveur et du GUI…\n'
+    go build -o "$launch_directory/server" ./src
+    go build -o "$launch_directory/gui" ./src/client
+
+    printf 'Démarrage du serveur (Ctrl+C pour arrêter)…\n'
+    "$launch_directory/server" &
+    server_pid=$!
+    open_clients
+
+    printf 'Client terminal : alice — client GUI : tommy\n'
+    "$launch_directory/gui" &
+    gui_pid=$!
+    wait "$server_pid"
+    exit 0
+fi
 
 open_clients &
 launcher_pid=$!
