@@ -132,8 +132,6 @@ func main() {
 		panic(err)
 	}
 	println("Serveur :", message)
-	err = network.SendCommand("CONNECT tommy")
-	err = network.SendCommand("CHAT GLOBAL Bonjour tout le monde !")
 	if err != nil {
 		panic(err)
 	}
@@ -142,7 +140,13 @@ func main() {
 	w := a.NewWindow("TAP answer proto")
 
 	w.Resize(fyne.NewSize(1800, 850))
-	topBar := bar()
+	connexionForm := connectionForm()
+	infoTop := bar()
+	topBar := container.NewVBox(
+		infoTop,
+		connexionForm,
+	)
+	
 	roomDetails := roomdetails()
 	inventory := inventory()
 	eventLog := event()
