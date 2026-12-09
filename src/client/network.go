@@ -37,6 +37,31 @@ func (network *Network) ConnectPlayer(name string) error {
 	}
 }
 
+func (network *Network) Disconnect() error {
+	defer network.conn.Close()
+
+	command := "QUIT"
+	err := network.SendCommand(command)
+	if err != nil {return err}
+
+	for {
+		line, err := network.readMessage()
+
+		if err != nil {return err}
+		if line == "OK bye" {return nil}
+		if strings.HasPrefix(line, "EVT"){
+			fmt.Print(line)
+			continue
+		} else if strings.HasPrefix(line, "ERR"){
+			protocolError, err := protocol.GetError(line)
+			if err != nil {return err}
+			return protocolError
+		} else {
+			return protocol.ErrInternalError
+		}
+	}
+}
+
 func newNetwork(conn net.Conn) *Network {
 	return &Network{
 		conn: conn,
