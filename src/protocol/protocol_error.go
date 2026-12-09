@@ -1,6 +1,10 @@
 package protocol
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 type ProtocolError struct {
 	code    int
@@ -9,6 +13,16 @@ type ProtocolError struct {
 
 func (e *ProtocolError) Error() string {
 	return fmt.Sprintf("ERR %03d %s", e.code, e.message)
+}
+
+func GetError(line string) (*ProtocolError, error){
+	parts := strings.SplitN(line, " ", 3)
+	if len(parts) != 3{return nil, ErrTooArguments}
+	_, codeString, message := parts[0], parts[1], parts[2]
+	code, err := strconv.Atoi(codeString)
+	if err != nil {return nil, err}
+	if message == "" {return nil, ErrInvalidArguments}
+	return &ProtocolError{message: message, code: code}, nil
 }
 
 var (
@@ -43,3 +57,5 @@ var (
 	ErrInternalError               = &ProtocolError{code: 500, message: "INTERNAL_ERROR"}
 	ErrNotImplemented              = &ProtocolError{code: 501, message: "NOT_IMPLEMENTED"}
 )
+
+

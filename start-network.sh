@@ -5,6 +5,7 @@ requested_count=1
 count_provided=false
 auto_connect=false
 gui_mode=false
+debug_mode=false
 for argument in "$@"; do
     case "$argument" in
         --connect)
@@ -13,9 +14,12 @@ for argument in "$@"; do
         --gui)
             gui_mode=true
             ;;
+        --debug)
+            debug_mode=true
+            ;;
         *)
             if [[ "$count_provided" == true ]] || [[ ! "$argument" =~ ^[+-]?[0-9]+$ ]]; then
-                printf 'Usage : %s [nombre de terminaux (entier)] [--connect] [--gui]\n' "$0" >&2
+                printf 'Usage : %s [nombre de terminaux (entier)] [--connect] [--gui] [--debug]\n' "$0" >&2
                 exit 1
             fi
             requested_count=$argument
@@ -35,8 +39,19 @@ else
     terminal_count=4
 fi
 
+# --gui est prioritaire sur --debug, quel que soit l'ordre des options.
+gui_package=
+gui_label=
 if [[ "$gui_mode" == true ]]; then
-    # Deux clients distincts : alice dans le terminal, tommy dans le GUI existant.
+    gui_package=./src/client
+    gui_label=GUI
+elif [[ "$debug_mode" == true ]]; then
+    gui_package=./src/debugclient
+    gui_label="GUI de debug"
+fi
+
+if [[ -n "$gui_package" ]]; then
+    # Un terminal connecté en tant qu'alice et un client graphique séparé.
     terminal_count=1
     auto_connect=true
 fi
@@ -113,7 +128,7 @@ open_clients() {
     return 1
 }
 
-if [[ "$gui_mode" == true ]]; then
+if [[ -n "$gui_package" ]]; then
     # Compiler avant de lancer les processus permet de signaler les erreurs du GUI
     # immédiatement et d'arrêter directement les exécutables avec le script.
     launch_directory=$(mktemp -d)
@@ -135,16 +150,16 @@ if [[ "$gui_mode" == true ]]; then
     trap 'exit 130' INT
     trap 'exit 143' TERM
 
-    printf 'Compilation du serveur et du GUI…\n'
+    printf 'Compilation du serveur et du %s…\n' "$gui_label"
     go build -o "$launch_directory/server" ./src
-    go build -o "$launch_directory/gui" ./src/client
+    go build -o "$launch_directory/gui" "$gui_package"
 
     printf 'Démarrage du serveur (Ctrl+C pour arrêter)…\n'
     "$launch_directory/server" &
     server_pid=$!
     open_clients
 
-    printf 'Client terminal : alice — client GUI : tommy\n'
+    printf 'Client terminal : alice — %s lancé séparément\n' "$gui_label"
     "$launch_directory/gui" &
     gui_pid=$!
     wait "$server_pid"
