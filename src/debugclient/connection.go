@@ -10,10 +10,18 @@ import (
 	"time"
 )
 
+// Le réseau transmet ses résultats au GUI sans modifier les widgets lui-même.
+type connectionCallbacks struct {
+	logLine    func(string)
+	identified func()
+	loggedOut  func()
+	rejected   func(error)
+}
+
 // observeConnection lit l'accueil, identifie le joueur puis affiche les messages.
 // Elle est le seul lecteur de cette connexion. Ses callbacks ne touchent pas
 // directement les widgets : main les transmet à Fyne avec fyne.Do.
-func observeConnection(conn net.Conn, name string, logLine func(string), identified func()) error {
+func observeConnection(conn net.Conn, name string, callbacks connectionCallbacks) error {
 	// Cette limite concerne seulement l'accueil et la réponse à CONNECT.
 	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return err
@@ -22,7 +30,7 @@ func observeConnection(conn net.Conn, name string, logLine func(string), identif
 	readLine := func() (string, error) {
 		if scanner.Scan() {
 			line := scanner.Text()
-			logLine("< " + line)
+			callbacks.logLine("< " + line)
 			return line, nil
 		}
 		if err := scanner.Err(); err != nil {
@@ -38,9 +46,7 @@ func observeConnection(conn net.Conn, name string, logLine func(string), identif
 	if greeting != "OK hello proto=1" {
 		return fmt.Errorf("accueil inattendu : %s", greeting)
 	}
-	command := "CONNECT " + name
-	logLine("> " + command)
-	if _, err := fmt.Fprintln(conn, command); err != nil {
+	if err := writeCommand(conn, "CONNECT "+name, callbacks.logLine); err != nil {
 		return err
 	}
 
@@ -64,13 +70,34 @@ func observeConnection(conn net.Conn, name string, logLine func(string), identif
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return err
 	}
-	identified()
+	callbacks.identified()
 	// Continuer à afficher les événements tant que la connexion reste ouverte.
 	for scanner.Scan() {
-		logLine("< " + scanner.Text())
+		line := scanner.Text()
+		callbacks.logLine("< " + line)
+		switch {
+		case line == "OK connected":
+			callbacks.identified()
+		case line == "OK logged out":
+			callbacks.loggedOut()
+		case line == "OK bye":
+			return nil
+		case strings.HasPrefix(line, "ERR "):
+			callbacks.rejected(errors.New(line))
+		}
 	}
 	if err := scanner.Err(); err != nil {
 		return err
 	}
 	return io.EOF
+}
+
+// Les boutons envoient les commandes ; observeConnection reste le seul lecteur.
+func writeCommand(conn net.Conn, command string, logLine func(string)) error {
+	if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return err
+	}
+	logLine("> " + command)
+	_, err := fmt.Fprintln(conn, command)
+	return err
 }

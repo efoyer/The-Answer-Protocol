@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"tap/src/protocol"
@@ -13,28 +14,36 @@ type Network struct {
 	scanner	*bufio.Scanner
 }
 
-func (network *Network) ConnectPlayer(name string) error {
-	nameField := strings.Fields(name)
-	if len(nameField) > 1 {return protocol.ErrTooArguments}
-	command := fmt.Sprintf("CONNECT %s", nameField[0])
-	err := network.SendCommand(command)
-	if err != nil {return err}
-	for {
+
+func (network *Network) checkCommand(response string) error{
+	for{
 		line, err := network.readMessage()
+
 		if err != nil {return err}
-		if line == "OK connected" {
-			return nil
-		}else if strings.HasPrefix(line, "ERR "){
+		if line == response {return nil}
+
+		if strings.HasPrefix(line, "EVT "){
+			fmt.Print(line)
+			continue
+		} else if strings.HasPrefix(line, "ERR "){
 			protocolError, err := protocol.GetError(line)
 			if err != nil {return err}
 			return protocolError
-		} else  if strings.HasPrefix(line, "EVT") {
-			fmt.Print(line)
-			continue
 		} else {
 			return protocol.ErrInternalError
 		}
 	}
+}
+
+
+func (network *Network) ConnectPlayer(name string) error {
+	nameField := strings.Fields(name)
+	if len(nameField) > 1 {return protocol.ErrTooArguments}
+	if len(nameField) < 1 {return protocol.ErrEmptyValue}
+	command := fmt.Sprintf("CONNECT %s", nameField[0])
+	err := network.SendCommand(command)
+	if err != nil {return err}
+	return network.checkCommand("OK connected")
 }
 
 func (network *Network) Disconnect() error {
@@ -44,23 +53,16 @@ func (network *Network) Disconnect() error {
 	err := network.SendCommand(command)
 	if err != nil {return err}
 
-	for {
-		line, err := network.readMessage()
-
-		if err != nil {return err}
-		if line == "OK bye" {return nil}
-		if strings.HasPrefix(line, "EVT"){
-			fmt.Print(line)
-			continue
-		} else if strings.HasPrefix(line, "ERR"){
-			protocolError, err := protocol.GetError(line)
-			if err != nil {return err}
-			return protocolError
-		} else {
-			return protocol.ErrInternalError
-		}
-	}
+	return network.checkCommand("OK bye")
 }
+
+func (network *Network) DisconnectPlayer() error {
+	command := "LOGOUT"
+	err := network.SendCommand(command)
+	if err != nil {return err}
+	return network.checkCommand("OK logged out")
+}
+
 
 func newNetwork(conn net.Conn) *Network {
 	return &Network{
@@ -81,8 +83,8 @@ func (n *Network) readMessage() (string, error) {
     if n.scanner.Scan() {
         return n.scanner.Text(), nil
     }
-
-    return "", n.scanner.Err()
+	if n.scanner.Err() != nil {return "", n.scanner.Err()}
+    return "", io.EOF
 }
 
 func (n *Network) SendCommand(command string) error {
