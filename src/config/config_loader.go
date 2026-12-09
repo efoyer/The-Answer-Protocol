@@ -41,7 +41,7 @@ func ParseConfig(cfg *Config) (*Config, error) {
 	worldconfig := cfg.World
 	for locname, loc := range worldconfig.Locations {
 		if locname == "" {
-			return nil, errors.New("location name cannot be empty")
+			return nil, errors.New("location name is required")
 		}
 		if strings.TrimSpace(loc.Description) == "" {
 			return nil, fmt.Errorf("location %q: description is required", locname)
@@ -59,7 +59,34 @@ func ParseConfig(cfg *Config) (*Config, error) {
 			}
 
 		}
-
+		if len(loc.Spawn) > 0 {
+			for _, npctype := range loc.Spawn {
+				_, ok := cfg.Npcs[npctype.NPCType]
+				if !ok {
+					return nil, fmt.Errorf("location %q. %q is not a valid npc type", locname, npctype.NPCType)
+				}
+			}
+		}
+	}
+	for npc_type, npc := range cfg.Npcs {
+		if len(strings.TrimSpace(npc.Name)) < 1 {
+			return nil, fmt.Errorf("npc %q. Name is required", npc_type)
+		}
+		if len(strings.TrimSpace(npc.Description)) < 1 {
+			return nil, fmt.Errorf("npc %q. Description is required", npc_type)
+		}
+		if len(npc.Dialogue) < 1 {
+			return nil, fmt.Errorf("npc %q. Dialogue is required", npc_type)
+		} else {
+			for _, d := range npc.Dialogue {
+				if len(strings.TrimSpace(d)) < 1 {
+					return nil, fmt.Errorf("npc %q. Npc's dialogue cannot be empty", npc_type)
+				}
+			}
+		}
+		if npc.Stats.Hp < 0 {
+			return nil, fmt.Errorf("npc %q. Hps should not be negative", npc_type)
+		}
 	}
 	return cfg, nil
 }

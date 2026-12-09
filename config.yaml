@@ -41,7 +41,7 @@ npcs:
     description: "A friendly merchant eager to trade."
     dialogue: ["Welcome to my shop!", "What can I get for you today?"]
     stats:
-      hp: 15
+      hp: 10
 
 # mechanics:
 #   spawns_location: "Village Square"

@@ -5,11 +5,15 @@ type SpawnConfig struct {
 	Count   int    `yaml:"count"`
 }
 
+type NPCStats struct {
+	Hp int `yaml:"hp"`
+}
+
 type NPCConfig struct {
-	Name        string         `yaml:"name"`
-	Description string         `yaml:"description"`
-	Dialogue    []string       `yaml:"dialogue"`
-	Stats       map[string]any `yaml:"stats"`
+	Name        string   `yaml:"name"`
+	Description string   `yaml:"description"`
+	Dialogue    []string `yaml:"dialogue"`
+	Stats       NPCStats `yaml:"stats"`
 }
 
 type LocationConfig struct {
