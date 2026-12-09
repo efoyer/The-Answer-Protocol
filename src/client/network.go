@@ -11,6 +11,7 @@ import (
 type Network struct {
 	conn	net.Conn
 	scanner	*bufio.Scanner
+	connected bool
 }
 
 func (network *Network) ConnectPlayer(name string) error {
@@ -23,6 +24,8 @@ func (network *Network) ConnectPlayer(name string) error {
 		line, err := network.readMessage()
 		if err != nil {return err}
 		if line == "OK connected" {
+			network.connected = true
+			fmt.Println("CONNECTED =", network.connected)
 			return nil
 		}else if strings.HasPrefix(line, "ERR "){
 			protocolError, err := protocol.GetError(line)
