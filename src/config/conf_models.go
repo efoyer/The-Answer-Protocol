@@ -1,0 +1,35 @@
+package config
+
+type SpawnConfig struct {
+	NPCType string `yaml:"npc_type"`
+	Count   int    `yaml:"count"`
+}
+
+type NPCConfig struct {
+	Name        string         `yaml:"name"`
+	Description string         `yaml:"description"`
+	Dialogue    []string       `yaml:"dialogue"`
+	Stats       map[string]any `yaml:"stats"`
+}
+
+type LocationConfig struct {
+	Description string            `yaml:"description"`
+	Exits       map[string]string `yaml:"exits"`
+	Spawn       []SpawnConfig     `yaml:"spawns"`
+}
+
+type ItemConfig struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+	Obtainable  bool   `yaml:"obtainable"`
+}
+
+type WorldConfig struct {
+	Locations map[string]LocationConfig `yaml:"locations"`
+}
+
+type Config struct {
+	World WorldConfig           `yaml:"world"`
+	Items map[string]ItemConfig `yaml:"items"`
+	Npcs  map[string]NPCConfig  `yaml:"npcs"`
+}

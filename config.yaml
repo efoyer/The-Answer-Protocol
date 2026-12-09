@@ -1,14 +1,28 @@
 world:
   locations:
     "Village Square":
-      name: 
       description: "A bustling square with cobblestone paths."
       exits:
-        north: "tavern"
-        east: "shop"
+        north: "Tavern"
+        east: "Shop"
       spawns:
         - npc_type: "guard"
           count: 1
+    "Forest":
+      description: "A bustling square with cobblestone paths."
+      exits:
+        north: "Village Square"
+      spawns:
+        - npc_type: "guard"
+          count: 1
+    "Tavern":
+      description: "fdsfds"
+      exits:
+        south: "Forest"
+    "Shop":
+      description: "fsdf"
+      exits:
+        north: "Tavern"
 
 items:
   ale:
@@ -29,11 +43,11 @@ npcs:
     stats:
       hp: 15
 
-mechanics:
-  spawns_location: "Village Square"
-  exit_location: "Dark Forest"
+# mechanics:
+#   spawns_location: "Village Square"
+#   exit_location: "Dark Forest"
 
-server:
-  port: 8080
-  host: "localhost"
+# server:
+#   port: 8080
+#   host: "localhost"
 
