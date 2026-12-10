@@ -8,10 +8,6 @@ import (
 	"fyne.io/fyne/v2/container"
 )
 
-// func logError() {
-
-// }
-
 func pressConnexion(network *Network, nameInput string) error {
 	err := network.ConnectPlayer(nameInput)
 	if err != nil {
@@ -29,17 +25,22 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 	errorLabel := widget.NewLabel("")
 	errorLabel.Importance = widget.DangerImportance
 
-	connexionBtn := widget.NewButton("Connexion", func() {
+	connect := func() {
 		err := pressConnexion(network, nameInput.Text)
 		if err != nil {
 			errorLabel.SetText(err.Error())
 		}else {
 			errorLabel.SetText("Connexion reussi !")
+			network.connected = true
 			actionButton(a, w, network, actions)
 			csw.Close()
 		}
-	})
+	}
 
+	connexionBtn := widget.NewButton("Connexion", connect)
+	nameInput.OnSubmitted = func(_ string) {
+	connect()
+	}
 	splitTitle := container.NewVBox(titleConnexion, nameInput)
 	contain := container.NewBorder(
 		splitTitle,
