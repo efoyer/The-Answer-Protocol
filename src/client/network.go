@@ -80,11 +80,11 @@ func (network *Network) SendChat(senderName string, message string) error{
 	return nil
 }
 
-func (network *Network) ParseEvent(event string){
-	parts := strings.SplitN(event, " ", 5)
-	_, scope, command, senderName, message := parts[0], parts[1], parts[2], parts[3], parts[4]
+// func (network *Network) ParseEvent(event string){
+// 	parts := strings.SplitN(event, " ", 5)
+// 	_, scope, command, senderName, message := parts[0], parts[1], parts[2], parts[3], parts[4]
 	
-}
+// }
 
 func (network *Network) ConnectPlayer(name string) error {
 	nameField := strings.Fields(name)

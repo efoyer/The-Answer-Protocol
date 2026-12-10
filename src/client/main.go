@@ -60,17 +60,18 @@ func inventory() fyne.CanvasObject {
 	)
 }
 
-func event() fyne.CanvasObject {
+func event() (fyne.CanvasObject, *widget.Label, *container.Scroll) {
 	eventHeader := TextAlign("Event Log")
 
 	eventLog := widget.NewLabel("EVENT LOG\nNo events yet.")
+	scrollPanel := container.NewVScroll(eventLog)
 	return container.NewBorder(
 		eventHeader,
 		nil,
 		nil,
 		nil,
-		eventLog,
-	)
+		scrollPanel,
+	), eventLog, scrollPanel
 }
 
 
@@ -259,14 +260,6 @@ func main() {
 		}
 	}()
 
-	//Goroutine qui lit les evenements en continue
-	go func(){
-		events := network.GetEvent()
-		for event := range events{
-			network.ParseEvent(event)
-		}
-		fmt.Println("Event channel closed")
-	}()
 	a := app.New()
 	w := a.NewWindow("TAP answer proto")
 
@@ -279,7 +272,7 @@ func main() {
 
 	roomDetails := roomdetails()
 	inventory := inventory()
-	eventLog := event()
+	eventLog, eventLabel, scrollPanel := event()
 	chat := chatroom()
 
 	leftArea := container.NewVSplit(roomDetails, eventLog)
@@ -302,6 +295,18 @@ func main() {
 		nil,
 		mainArea,
 	)
+	//Goroutine qui lit les evenements en continue
+	go func(){
+		events := network.GetEvent()
+		for event := range events{
+			// network.ParseEvent(event)
+			fyne.Do(func() {
+				eventLabel.SetText(eventLabel.Text + "\n" + event)
+				scrollPanel.ScrollToBottom()
+			})
+		}
+		fmt.Println("Event channel closed")
+	}()
 	w.SetContent(content)
 	w.ShowAndRun()
 }
