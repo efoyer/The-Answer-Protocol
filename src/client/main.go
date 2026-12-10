@@ -70,6 +70,10 @@ func main() {
 		nil,
 		mainArea,
 	)
+	w.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
+    if event.Name == fyne.Key0 {
+        connectSceen(a, w, network, actions)
+    }})
 	w.SetContent(content)
 	w.ShowAndRun()
 }
