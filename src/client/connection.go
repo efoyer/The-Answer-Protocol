@@ -35,6 +35,7 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 			errorLabel.SetText(err.Error())
 		}else {
 			errorLabel.SetText("Connexion reussi !")
+			network.connected = true
 			actionButton(a, w, network, actions)
 			csw.Close()
 		}

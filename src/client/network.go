@@ -37,7 +37,7 @@ func (network *Network) checkCommand(response string) error{
 			return protocolError
 		} else {
 			return protocol.ErrInternalError
-			}
+		}
 		}
 	}
 }

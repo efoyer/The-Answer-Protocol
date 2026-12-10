@@ -193,13 +193,25 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 			"CONNECT", func() {
 			connectSceen(a, w, network, actions)
 		}),
+	)
+	if network.connected == true {
+		playerMenu = fyne.NewMenu(
+		"Player",
+		fyne.NewMenuItem(
+			"QUIT", func() {
+			network.Disconnect()
+			a.Quit()
+		}),
+		fyne.NewMenuItem(
+			"CONNECT", func() {
+			connectSceen(a, w, network, actions)
+		}),
 		fyne.NewMenuItem("LOGOUT", func() {
 			network.Disconnect()
 			network.connected = true
 			actionButton(a, w, network, actions)
 		}),
-	)
-
+	)}
 	playerBtn = widget.NewButton("Player", func() {
 		widget.ShowPopUpMenuAtRelativePosition(
 			playerMenu,
@@ -220,15 +232,11 @@ func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Con
 	questBtn := questMenu(w)
 	playerBtn := playerMenu(w, network, a, actions)
 
-	actions.Add(playerBtn)
 	actions.Add(explorationBtn)
 	actions.Add(inventoryBtn)
 	actions.Add(socialBtn)
 	actions.Add(questBtn)
 	actions.Add(playerBtn)
-	if network.connected == true {
-		actions.Add(widget.NewButton("LOGOUT", nil))
-	}
 	actions.Refresh()
 	return actions
 }
