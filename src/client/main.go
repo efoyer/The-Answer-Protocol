@@ -185,31 +185,31 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 	playerMenu := fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
+			"CONNECT", func() {
+			connectSceen(a, w, network, actions)
+		}),
+		fyne.NewMenuItem(
 			"QUIT", func() {
 			network.Disconnect()
 			a.Quit()
-		}),
-		fyne.NewMenuItem(
-			"CONNECT", func() {
-			connectSceen(a, w, network, actions)
 		}),
 	)
 	if network.connected == true {
 		playerMenu = fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
-			"QUIT", func() {
-			network.Disconnect()
-			a.Quit()
-		}),
-		fyne.NewMenuItem(
 			"CONNECT", func() {
 			connectSceen(a, w, network, actions)
 		}),
 		fyne.NewMenuItem("LOGOUT", func() {
-			network.Disconnect()
-			network.connected = true
+			network.DisconnectPlayer()
+			network.connected = false
 			actionButton(a, w, network, actions)
+		}),
+		fyne.NewMenuItem(
+			"QUIT", func() {
+			network.Disconnect()
+			a.Quit()
 		}),
 	)}
 	playerBtn = widget.NewButton("Player", func() {
