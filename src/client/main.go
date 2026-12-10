@@ -58,12 +58,12 @@ func main() {
 	roomDetails := roomdetails()
 	inventory := inventory()
 	eventLog, eventLabel, scrollPanel := event()
-	chat := chatroom()
+	chatGUI, messageChat := chatroom()
 
 	leftArea := container.NewVSplit(roomDetails, eventLog)
 	leftArea.SetOffset(0.65)
 
-	rightArea := container.NewVSplit(inventory, chat)
+	rightArea := container.NewVSplit(inventory, chatGUI)
 	rightArea.SetOffset(0.5)
 
 	mainArea := container.NewHSplit(leftArea, rightArea)
@@ -80,18 +80,43 @@ func main() {
 		nil,
 		mainArea,
 	)
-	//Goroutine qui lit les evenements en continue
+	//Goroutine qui lit le journal en continue
 	go func(){
-		events := network.GetEvent()
-		for event := range events{
+		journal := network.GetJournal()
+		for event := range journal{
 			// network.ParseEvent(event)
 			fyne.Do(func() {
 				eventLabel.SetText(eventLabel.Text + "\n" + event)
 				scrollPanel.ScrollToBottom()
 			})
 		}
-		fmt.Println("Event channel closed")
+		fmt.Println("Journal channel closed")
 	}()
+	go func(){
+	events := network.GetEvent()
+	for event := range events{
+		e, err := ParseEvent(event)
+		if err != nil {
+			network.AddToJournal(err)
+			continue
+		}
+		if e.action == "CHAT" {
+			cm, err := e.ParseChat()
+			if err != nil {
+				network.AddToJournal(err)
+				continue
+			}
+			fmt.Println(cm.message)
+			str := fmt.Sprintf("[%s] %s : %s", cm.scope, cm.senderName, cm.message)
+			fyne.Do(func() {
+				messageChat.SetText(messageChat.Text + "\n" + str)
+			})
+		}
+		fmt.Println(event)
+	}
+	fmt.Println("Event channel closed")
+	}()
+
 	w.SetContent(content)
 	w.ShowAndRun()
 }

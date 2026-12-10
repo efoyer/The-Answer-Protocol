@@ -1,17 +1,38 @@
 package main
 
 import (
+	"image/color"
+
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/widget"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 )
 
-func chatroom() fyne.CanvasObject {
+//LOGIQUE
+type ChatMessage struct{
+	scope string
+	senderName string
+	message string
+}
+
+
+//GUI
+func chatroom() (fyne.CanvasObject, *widget.Label) {
 	chatTitle := TextAlign("Chat")
 
-	chat := widget.NewMultiLineEntry()
-	chat.SetText("Bienvenue dans le chat !")
-	chat.Disable()
+	chat := widget.NewLabel("Bienvenue dans le chat !")
+	chat.Wrapping = fyne.TextWrapWord
+
+	background := canvas.NewRectangle(color.NRGBA{R: 24, G: 24, B: 24, A: 255})
+	chatArea := container.NewVScroll(chat)
+	
+
+	display := container.NewThemeOverride(
+		container.NewStack(background, chatArea),
+		theme.DarkTheme(),
+	)
 
 	messageInput := widget.NewEntry()
 	messageInput.SetPlaceHolder("Écrire un message...")
@@ -31,6 +52,6 @@ func chatroom() fyne.CanvasObject {
 		inputArea,
 		nil,
 		nil,
-		chat,
-	)
+		display,
+	), chat
 }

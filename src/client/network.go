@@ -14,7 +14,8 @@ type Network struct {
 	scanner	*bufio.Scanner
 	connected bool
 	eventChannel  chan string
-	responseChannel  chan string	
+	responseChannel  chan string
+	journalChannel chan string
 }
 
 func newNetwork(conn net.Conn) *Network {
@@ -23,6 +24,7 @@ func newNetwork(conn net.Conn) *Network {
 		scanner: bufio.NewScanner(conn),
 		eventChannel: make(chan string),
 		responseChannel: make(chan string),
+		journalChannel: make(chan string),
 	}
 }
 		
@@ -52,13 +54,14 @@ func (network *Network) readServer() error{
 	defer func(){
 		close(network.eventChannel)
 		close(network.responseChannel)
+		close(network.journalChannel)
 	}()
 	for{
 		line, err := network.readMessage()
 		if err != nil {
 			return err
 		}
-
+		network.journalChannel <- line
 		if strings.HasPrefix(line, "OK ") || strings.HasPrefix(line, "ERR ") || line == "OK" {
 			network.responseChannel <- line
 		} else if strings.HasPrefix(line, "EVT "){
@@ -70,6 +73,9 @@ func (network *Network) readServer() error{
 }
 
 func (network *Network) GetEvent() <-chan string {return network.eventChannel}
+func (network *Network) GetJournal() <-chan string {return network.journalChannel}
+func (network *Network) AddToJournal(err error)  {network.journalChannel <- err.Error()}
+
 
 func (network *Network) SendChat(senderName string, message string) error{
 	scope := "GLOBAL"
@@ -79,12 +85,6 @@ func (network *Network) SendChat(senderName string, message string) error{
 	if err != nil {return err}
 	return nil
 }
-
-// func (network *Network) ParseEvent(event string){
-// 	parts := strings.SplitN(event, " ", 5)
-// 	_, scope, command, senderName, message := parts[0], parts[1], parts[2], parts[3], parts[4]
-	
-// }
 
 func (network *Network) ConnectPlayer(name string) error {
 	nameField := strings.Fields(name)
