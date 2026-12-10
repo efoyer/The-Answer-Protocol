@@ -7,7 +7,9 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestObserveConnection(t *testing.T) {
@@ -16,6 +18,7 @@ func TestObserveConnection(t *testing.T) {
 			server, client := net.Pipe()
 			defer client.Close()
 			serverResult := make(chan error, 1)
+			identifiedDone := make(chan struct{})
 			go func() {
 				defer server.Close()
 				if _, err := fmt.Fprintln(server, "OK hello proto=1"); err != nil {
@@ -30,16 +33,28 @@ func TestObserveConnection(t *testing.T) {
 				if !accepted {
 					_, err = fmt.Fprintln(server, "ERR 201 NAME_IN_USE")
 				} else {
-					_, err = fmt.Fprint(server, "EVT STATS players=2\nOK connected\nEVT GLOBAL CHAT Bob Bonjour\n")
+					_, err = fmt.Fprint(server, "EVT STATS players=2\nOK connected\n")
+					if err == nil {
+						select {
+						case <-identifiedDone:
+							_, err = fmt.Fprintln(server, "EVT GLOBAL CHAT Bob Bonjour")
+						case <-time.After(5 * time.Second):
+							err = fmt.Errorf("client did not finish identification")
+						}
+					}
 				}
 				serverResult <- err
 			}()
 
 			var lines []string
 			isIdentified := false
-			err := observeConnection(client, "Alice", func(line string) {
-				lines = append(lines, line)
-			}, func() { isIdentified = true })
+			err := observeConnection(client, "Alice", connectionCallbacks{
+				logLine: func(line string) { lines = append(lines, line) },
+				identified: func() {
+					isIdentified = true
+					close(identifiedDone)
+				},
+			})
 			if serverErr := <-serverResult; serverErr != nil {
 				t.Fatal(serverErr)
 			}
@@ -74,11 +89,106 @@ func TestObserveConnectionRejectsUnexpectedGreeting(t *testing.T) {
 		defer server.Close()
 		fmt.Fprintln(server, "NOT TAP")
 	}()
-	err := observeConnection(client, "Alice", func(string) {}, func() {
-		t.Error("Unexpected greeting must not identify the player")
+	err := observeConnection(client, "Alice", connectionCallbacks{
+		logLine:    func(string) {},
+		identified: func() { t.Error("Unexpected greeting must not identify the player") },
 	})
 	<-done
 	if err == nil || !strings.Contains(err.Error(), "accueil inattendu") {
 		t.Fatalf("expected invalid-greeting error, got %v", err)
+	}
+}
+
+func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
+	server, client := net.Pipe()
+	defer client.Close()
+	server.SetDeadline(time.Now().Add(5 * time.Second))
+	serverResult := make(chan error, 1)
+	go func() {
+		defer server.Close()
+		if _, err := fmt.Fprintln(server, "OK hello proto=1"); err != nil {
+			serverResult <- err
+			return
+		}
+		reader := bufio.NewReader(server)
+		for _, step := range []struct{ command, reply string }{
+			{"CONNECT Alice", "OK connected\n"},
+			{"LOGOUT", "EVT GLOBAL CHAT Bob Bonjour\nOK logged out\n"},
+			{"CONNECT Taken", "ERR 201 NAME_IN_USE\n"},
+			{"CONNECT Bob", "EVT STATS players=2\nOK connected\n"},
+			{"QUIT", "OK bye\n"},
+		} {
+			line, err := reader.ReadString('\n')
+			if err != nil || line != step.command+"\n" {
+				serverResult <- fmt.Errorf("command=%q error=%v, want %q", line, err, step.command)
+				return
+			}
+			if _, err := fmt.Fprint(server, step.reply); err != nil {
+				serverResult <- err
+				return
+			}
+		}
+		serverResult <- nil
+	}()
+
+	var logMu sync.Mutex
+	var lines []string
+	logLine := func(line string) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		lines = append(lines, line)
+	}
+	events := make(chan string, 4)
+	result := make(chan error, 1)
+	go func() {
+		result <- observeConnection(client, "Alice", connectionCallbacks{
+			logLine:    logLine,
+			identified: func() { events <- "identified" },
+			loggedOut:  func() { events <- "logged out" },
+			rejected:   func(err error) { events <- err.Error() },
+		})
+	}()
+	waitEvent := func(want string) {
+		t.Helper()
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatalf("event=%q, want %q", got, want)
+			}
+		case err := <-result:
+			t.Fatalf("connection stopped before %q: %v", want, err)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("waiting for %q timed out", want)
+		}
+	}
+	waitEvent("identified")
+	for _, step := range []struct{ command, event string }{
+		{"LOGOUT", "logged out"},
+		{"CONNECT Taken", "ERR 201 NAME_IN_USE"},
+		{"CONNECT Bob", "identified"},
+	} {
+		if err := writeCommand(client, step.command, logLine); err != nil {
+			t.Fatal(err)
+		}
+		waitEvent(step.event)
+	}
+	if err := writeCommand(client, "QUIT", logLine); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-result; err != nil {
+		t.Fatalf("QUIT failed: %v", err)
+	}
+	if err := <-serverResult; err != nil {
+		t.Fatal(err)
+	}
+	logMu.Lock()
+	defer logMu.Unlock()
+	for _, want := range []string{
+		"> LOGOUT", "< OK logged out", "> CONNECT Bob", "> QUIT", "< OK bye",
+		"< EVT GLOBAL CHAT Bob Bonjour", "< EVT STATS players=2",
+	} {
+		if !slices.Contains(lines, want) {
+			t.Errorf("missing log line %q in %q", want, lines)
+		}
 	}
 }
