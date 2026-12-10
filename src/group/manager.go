@@ -1,11 +1,12 @@
 package group
 
 import (
-	"sync"
-	"tap/src/protocol"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
+	"sync"
+	"tap/src/protocol"
 )
 
 type Manager struct {
@@ -150,6 +151,7 @@ func (manager *Manager) Disconnect(playerID uint64) ([]uint64, error){
 		receiverID = append(receiverID, id)
 		}
 	}
+	log.Printf("%d disconnected", playerID)
 	return receiverID, err
 }
 // attention de bien lock les mutex avant de faire appel a la fonction
