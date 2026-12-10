@@ -46,7 +46,7 @@ func main() {
 	)
 
 	roomDetails := roomdetails()
-	inventory := inventory()
+	inventory := inventory(w)
 	eventLog := event()
 	chat := chatroom()
 
