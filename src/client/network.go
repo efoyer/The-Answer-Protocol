@@ -13,33 +13,77 @@ type Network struct {
 	conn	net.Conn
 	scanner	*bufio.Scanner
 	connected bool
+	eventChannel  chan string
+	responseChannel  chan string	
 }
 
-
+func newNetwork(conn net.Conn) *Network {
+	return &Network{
+		conn: conn,
+		scanner: bufio.NewScanner(conn),
+		eventChannel: make(chan string),
+		responseChannel: make(chan string),
+	}
+}
+		
 func (network *Network) checkCommand(response string) error{
-	for{
-		line, err := network.readMessage()
+	line, open := <- network.responseChannel
+	if !open{return io.EOF}
 
-		if err != nil {return err}
-		if line == response {return nil}
+	if line == response {return nil}
 
-		if strings.HasPrefix(line, "EVT "){
-			fmt.Print(line)
-			continue
-		} else if strings.HasPrefix(line, "ERR "){
-		if line == "OK connected" {
-			network.connected = true
-			fmt.Println("CONNECTED =", network.connected)
-			return nil
-		}else if strings.HasPrefix(line, "ERR "){
+	if line == "OK connected" {
+						network.connected = true
+						fmt.Println("CONNECTED =", network.connected)
+						return nil
+	}
+
+	if strings.HasPrefix(line, "ERR "){
 			protocolError, err := protocol.GetError(line)
 			if err != nil {return err}
 			return protocolError
+	} else {
+		return protocol.ErrInternalError
+	}
+
+}
+
+func (network *Network) readServer() error{
+	defer func(){
+		close(network.eventChannel)
+		close(network.responseChannel)
+	}()
+	for{
+		line, err := network.readMessage()
+		if err != nil {
+			return err
+		}
+
+		if strings.HasPrefix(line, "OK ") || strings.HasPrefix(line, "ERR ") || line == "OK" {
+			network.responseChannel <- line
+		} else if strings.HasPrefix(line, "EVT "){
+			network.eventChannel <- line
 		} else {
-			return protocol.ErrInternalError
-			}
+			continue
 		}
 	}
+}
+
+func (network *Network) GetEvent() <-chan string {return network.eventChannel}
+
+func (network *Network) SendChat(senderName string, message string) error{
+	scope := "GLOBAL"
+	if strings.HasPrefix(message, "/group ") {scope = "GROUP"}
+	command := fmt.Sprintf("CHAT %s %s", scope, message)
+	err := network.SendCommand(command)
+	if err != nil {return err}
+	return nil
+}
+
+func (network *Network) ParseEvent(event string){
+	parts := strings.SplitN(event, " ", 5)
+	_, scope, command, senderName, message := parts[0], parts[1], parts[2], parts[3], parts[4]
+	
 }
 
 func (network *Network) ConnectPlayer(name string) error {
@@ -69,13 +113,6 @@ func (network *Network) DisconnectPlayer() error {
 	return network.checkCommand("OK logged out")
 }
 
-
-func newNetwork(conn net.Conn) *Network {
-	return &Network{
-		conn: conn,
-		scanner: bufio.NewScanner(conn),
-	}
-}
 
 func connectToServer() (net.Conn, error) {
 	conn, err := net.Dial("tcp", "localhost:8080")

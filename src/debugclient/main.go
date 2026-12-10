@@ -21,7 +21,7 @@ import (
 func main() {
 	application := app.New()
 	window := application.NewWindow("TAP — Debug connexion")
-	window.Resize(fyne.NewSize(680, 520))
+	window.Resize(fyne.NewSize(760, 760))
 
 	addressInput := widget.NewEntry()
 	addressInput.SetText("localhost:8080")
@@ -206,6 +206,9 @@ func main() {
 		status, errorLabel,
 	)
 	logs := container.NewBorder(widget.NewLabel("Échanges TCP : > envoyé, < reçu"), nil, nil, nil, terminalArea)
-	window.SetContent(container.NewBorder(form, nil, nil, nil, logs))
+	// La séparation peut être déplacée pour agrandir les logs ou le chat.
+	panels := container.NewVSplit(logs, chatPanel())
+	panels.SetOffset(0.6)
+	window.SetContent(container.NewBorder(form, nil, nil, nil, panels))
 	window.ShowAndRun()
 }

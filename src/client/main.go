@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"log"
 	"image/color"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -248,7 +250,23 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+		//Lancement d'une goroutine qui va lire en boucle sur le serveur 
+	// et recuperer les EVT et les resultats de commandes
+	go func(){
+		err := network.readServer()
+		if err != nil {
+			log.Print(err)
+		}
+	}()
 
+	//Goroutine qui lit les evenements en continue
+	go func(){
+		events := network.GetEvent()
+		for event := range events{
+			network.ParseEvent(event)
+		}
+		fmt.Println("Event channel closed")
+	}()
 	a := app.New()
 	w := a.NewWindow("TAP answer proto")
 
