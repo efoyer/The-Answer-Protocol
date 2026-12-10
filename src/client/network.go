@@ -77,11 +77,17 @@ func (network *Network) GetJournal() <-chan string {return network.journalChanne
 func (network *Network) AddToJournal(err error)  {network.journalChannel <- err.Error()}
 
 
-func (network *Network) SendChat(senderName string, message string) error{
+func (network *Network) SendChat(message string) error{
 	scope := "GLOBAL"
-	if strings.HasPrefix(message, "/group ") {scope = "GROUP"}
+	if strings.HasPrefix(message, "/group ") {
+		scope = "GROUP"
+		message = strings.TrimPrefix(message, "/group ")
+	}
+	if strings.TrimSpace(message) == "" {return protocol.ErrEmptyValue}
 	command := fmt.Sprintf("CHAT %s %s", scope, message)
 	err := network.SendCommand(command)
+	if err != nil {return err}
+	err = network.checkCommand("OK")
 	if err != nil {return err}
 	return nil
 }

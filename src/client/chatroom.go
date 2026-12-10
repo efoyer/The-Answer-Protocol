@@ -19,7 +19,7 @@ type ChatMessage struct{
 
 
 //GUI
-func chatroom() (fyne.CanvasObject, *widget.Label) {
+func chatroom(network *Network) (fyne.CanvasObject, *widget.Label) {
 	chatTitle := TextAlign("Chat")
 
 	chat := widget.NewLabel("Bienvenue dans le chat !")

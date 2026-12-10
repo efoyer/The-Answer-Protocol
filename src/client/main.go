@@ -58,7 +58,7 @@ func main() {
 	roomDetails := roomdetails()
 	inventory := inventory()
 	eventLog, eventLabel, scrollPanel := event()
-	chatGUI, messageChat := chatroom()
+	chatGUI, messageChat := chatroom(network)
 
 	leftArea := container.NewVSplit(roomDetails, eventLog)
 	leftArea.SetOffset(0.65)
