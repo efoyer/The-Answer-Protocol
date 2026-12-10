@@ -12,6 +12,7 @@ import (
 type Network struct {
 	conn	net.Conn
 	scanner	*bufio.Scanner
+	connected bool
 }
 
 
@@ -26,15 +27,20 @@ func (network *Network) checkCommand(response string) error{
 			fmt.Print(line)
 			continue
 		} else if strings.HasPrefix(line, "ERR "){
+		if line == "OK connected" {
+			network.connected = true
+			fmt.Println("CONNECTED =", network.connected)
+			return nil
+		}else if strings.HasPrefix(line, "ERR "){
 			protocolError, err := protocol.GetError(line)
 			if err != nil {return err}
 			return protocolError
 		} else {
 			return protocol.ErrInternalError
+			}
 		}
 	}
 }
-
 
 func (network *Network) ConnectPlayer(name string) error {
 	nameField := strings.Fields(name)
