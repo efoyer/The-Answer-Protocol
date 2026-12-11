@@ -58,7 +58,15 @@ func main() {
 	roomDetails := roomdetails()
 	inventory := inventory(w)
 	eventLog, eventLabel, scrollPanel := event()
-	chatGUI, messageChat := chatroom(network)
+	showJournal := func(message string){
+		fyne.Do(func() {
+				newEvent := GetStyleText(message)
+				eventLabel.Segments = append(eventLabel.Segments, newEvent)
+				eventLabel.Refresh()
+				scrollPanel.ScrollToBottom() 
+			})
+	}
+	chatGUI, messageChat := chatroom(network, showJournal)
 
 	leftArea := container.NewVSplit(roomDetails, eventLog)
 	leftArea.SetOffset(0.65)
@@ -85,12 +93,7 @@ func main() {
 		journal := network.GetJournal()
 		for event := range journal{
 			// network.ParseEvent(event)
-			fyne.Do(func() {
-				newEvent := GetStyleText(event)
-				eventLabel.Segments = append(eventLabel.Segments, newEvent)
-				eventLabel.Refresh()
-				scrollPanel.ScrollToBottom() 
-			})
+			showJournal(event)
 		}
 		fmt.Println("Journal channel closed")
 	}()

@@ -3,7 +3,7 @@ package main
 import (
 	"image/color"
 	"log"
-
+	"tap/src/protocol"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
@@ -20,7 +20,7 @@ type ChatMessage struct{
 
 
 //GUI
-func chatroom(network *Network) (fyne.CanvasObject, *widget.Label) {
+func chatroom(network *Network, showJournal func(string)) (fyne.CanvasObject, *widget.Label) {
 	chatTitle := TextAlign("Chat")
 
 	chat := widget.NewLabel("Bienvenue dans le chat !")
@@ -41,9 +41,15 @@ func chatroom(network *Network) (fyne.CanvasObject, *widget.Label) {
 	send := func (){
 		message := messageInput.Text
 		go func(message string) {
+			defer fyne.Do(func() {messageInput.SetText("")})
 			err := network.SendChat(message)
-			if err != nil {log.Print(err)}
-			fyne.Do(func() {messageInput.SetText("")})
+			if err == protocol.ErrMessageTooLong{
+				showJournal(err.Error())
+				return
+			} else if err != nil {
+				log.Print(err)
+				return
+			}
 		}(message)
 	}
 	messageInput.OnSubmitted = func(_ string) {send()}
