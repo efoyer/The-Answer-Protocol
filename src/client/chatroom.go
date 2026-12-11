@@ -2,6 +2,7 @@ package main
 
 import (
 	"image/color"
+	"log"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -37,8 +38,17 @@ func chatroom(network *Network) (fyne.CanvasObject, *widget.Label) {
 	messageInput := widget.NewEntry()
 	messageInput.SetPlaceHolder("Écrire un message...")
 
-	sendButton := widget.NewButton("Envoyer", nil)
-
+	send := func (){
+		message := messageInput.Text
+		go func(message string) {
+			err := network.SendChat(message)
+			if err != nil {log.Print(err)}
+			fyne.Do(func() {messageInput.SetText("")})
+		}(message)
+	}
+	messageInput.OnSubmitted = func(_ string) {send()}
+	sendButton := widget.NewButton("Envoyer", send)
+	
 	inputArea := container.NewBorder(
 		nil,
 		nil,

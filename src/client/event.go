@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 )
 
 //LOGIQUE
@@ -41,12 +42,24 @@ func ParseEvent(event string) (*Event, error){
 	}, nil
 }
 
+func GetStyleText(message string) *widget.TextSegment{
+	color := theme.ColorNameForeground
+	if strings.HasPrefix(message, "EVT "){color = theme.ColorNamePrimary}
+	if strings.HasPrefix(message, "ERR "){color = theme.ColorNameError}
+	styleText := widget.RichTextStyleParagraph
+	styleText.ColorName = color
+	return &widget.TextSegment{
+		Text: message,
+		Style: styleText,
+	}
+}
 
 // GUI
-func event() (fyne.CanvasObject, *widget.Label, *container.Scroll) {
+func event() (fyne.CanvasObject, *widget.RichText, *container.Scroll) {
 	eventHeader := TextAlign("Event Log")
 
-	eventLog := widget.NewLabel("EVENT LOG\nNo events yet.")
+	eventLog := widget.NewRichTextWithText("EVENT LOG\nNo events yet.")
+	eventLog.Wrapping = fyne.TextWrapBreak
 	scrollPanel := container.NewVScroll(eventLog)
 	return container.NewBorder(
 		eventHeader,

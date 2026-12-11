@@ -86,8 +86,10 @@ func main() {
 		for event := range journal{
 			// network.ParseEvent(event)
 			fyne.Do(func() {
-				eventLabel.SetText(eventLabel.Text + "\n" + event)
-				scrollPanel.ScrollToBottom()
+				newEvent := GetStyleText(event)
+				eventLabel.Segments = append(eventLabel.Segments, newEvent)
+				eventLabel.Refresh()
+				scrollPanel.ScrollToBottom() 
 			})
 		}
 		fmt.Println("Journal channel closed")

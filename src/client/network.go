@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 	"tap/src/protocol"
+	"sync"
 )
 
 type Network struct {
@@ -16,6 +17,7 @@ type Network struct {
 	eventChannel  chan string
 	responseChannel  chan string
 	journalChannel chan string
+	mu sync.Mutex
 }
 
 func newNetwork(conn net.Conn) *Network {
@@ -85,6 +87,9 @@ func (network *Network) SendChat(message string) error{
 	}
 	if strings.TrimSpace(message) == "" {return protocol.ErrEmptyValue}
 	command := fmt.Sprintf("CHAT %s %s", scope, message)
+	if len(command) > 1024{return protocol.ErrMessageTooLong}
+	network.mu.Lock()
+	defer network.mu.Unlock()
 	err := network.SendCommand(command)
 	if err != nil {return err}
 	err = network.checkCommand("OK")
@@ -93,6 +98,8 @@ func (network *Network) SendChat(message string) error{
 }
 
 func (network *Network) ConnectPlayer(name string) error {
+	network.mu.Lock()
+	defer network.mu.Unlock()
 	nameField := strings.Fields(name)
 	if len(nameField) > 1 {return protocol.ErrTooArguments}
 	if len(nameField) < 1 {return protocol.ErrEmptyValue}
@@ -103,8 +110,9 @@ func (network *Network) ConnectPlayer(name string) error {
 }
 
 func (network *Network) Disconnect() error {
+	network.mu.Lock()
+	defer network.mu.Unlock()
 	defer network.conn.Close()
-
 	command := "QUIT"
 	err := network.SendCommand(command)
 	if err != nil {return err}
@@ -113,6 +121,8 @@ func (network *Network) Disconnect() error {
 }
 
 func (network *Network) DisconnectPlayer() error {
+	network.mu.Lock()
+	defer network.mu.Unlock()
 	command := "LOGOUT"
 	err := network.SendCommand(command)
 	if err != nil {return err}
