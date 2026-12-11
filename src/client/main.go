@@ -56,7 +56,7 @@ func main() {
 	)
 
 	roomDetails := roomdetails()
-	inventory := inventory()
+	inventory := inventory(w)
 	eventLog, eventLabel, scrollPanel := event()
 	chatGUI, messageChat := chatroom(network)
 
@@ -119,6 +119,10 @@ func main() {
 	fmt.Println("Event channel closed")
 	}()
 
+	w.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
+    if event.Name == fyne.Key0 {
+        connectSceen(a, w, network, actions)
+    }})
 	w.SetContent(content)
 	w.ShowAndRun()
 }

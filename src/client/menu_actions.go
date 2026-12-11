@@ -25,33 +25,55 @@ func explorationMenu(w fyne.Window) fyne.CanvasObject {
 	return explorationBtn
 }
 
-func inventoryMenu(w fyne.Window) fyne.CanvasObject {
-	var inventoryBtn *widget.Button
-	inventoryMenu := fyne.NewMenu(
-		"Inventory",
-		fyne.NewMenuItem("INVENTORY", nil),
-		fyne.NewMenuItem("TAKE", nil),
-		fyne.NewMenuItem("DROP", nil),
-	)
+// func inventoryMenu(w fyne.Window) fyne.CanvasObject {
+// 	var inventoryBtn *widget.Button
+// 	inventoryMenu := fyne.NewMenu(
+// 		"Inventory",
+// 		fyne.NewMenuItem("INVENTORY", nil),
+// 		fyne.NewMenuItem("TAKE", nil),
+// 		fyne.NewMenuItem("DROP", nil),
+// 	)
 
-	inventoryBtn = widget.NewButton("Inventory", func() {
-		widget.ShowPopUpMenuAtRelativePosition(
-			inventoryMenu,
-			w.Canvas(),
-			fyne.NewPos(0, inventoryBtn.Size().Height),
-			inventoryBtn,
-		)
-	})
-	return inventoryBtn
+// 	inventoryBtn = widget.NewButton("Inventory", func() {
+// 		widget.ShowPopUpMenuAtRelativePosition(
+// 			inventoryMenu,
+// 			w.Canvas(),
+// 			fyne.NewPos(0, inventoryBtn.Size().Height),
+// 			inventoryBtn,
+// 		)
+// 	})
+// 	return inventoryBtn
+// }
+
+func createMiniWindow(a fyne.App, s string) {
+	wj := a.NewWindow("JOIN")
+	wj.Resize(fyne.NewSize(500, 300))
+	wj.Show()
 }
 
-func socialMenu(w fyne.Window) fyne.CanvasObject {
+func socialMenu(w fyne.Window, a fyne.App) fyne.CanvasObject {
 	var socialBtn *widget.Button
+	groupMenu := fyne.NewMenu(
+		"Group",
+		fyne.NewMenuItem("CREATE", nil),
+		fyne.NewMenuItem("JOIN", func() {
+			createMiniWindow(a, "JOIN")
+		}),
+		fyne.NewMenuItem("LEAVE", nil),
+		fyne.NewMenuItem("INVITE", func() {
+			createMiniWindow(a, "INVITE")
+		}),
+		fyne.NewMenuItem("SHOW", nil),
+	)
+
 	socialMenu := fyne.NewMenu(
 		"Social",
 		fyne.NewMenuItem("TALK", nil),
 		fyne.NewMenuItem("WHO", nil),
-		fyne.NewMenuItem("GROUP", nil),
+		&fyne.MenuItem{
+			Label: "GROUP",
+			ChildMenu: groupMenu,
+		},
 	)
 
 	socialBtn = widget.NewButton("Social", func() {
@@ -131,13 +153,13 @@ func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Con
 	actions.Objects = nil
 
 	explorationBtn := explorationMenu(w)
-	inventoryBtn := inventoryMenu(w)
-	socialBtn := socialMenu(w)
+	// inventoryBtn := inventoryMenu(w)
+	socialBtn := socialMenu(w, a)
 	questBtn := questMenu(w)
 	playerBtn := playerMenu(w, network, a, actions)
 
 	actions.Add(explorationBtn)
-	actions.Add(inventoryBtn)
+	// actions.Add(inventoryBtn)
 	actions.Add(socialBtn)
 	actions.Add(questBtn)
 	actions.Add(playerBtn)
