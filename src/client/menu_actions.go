@@ -3,6 +3,7 @@ package main
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
+	"log"
 )
 
 func explorationMenu(w fyne.Window) fyne.CanvasObject {
@@ -51,15 +52,27 @@ func createMiniWindow(a fyne.App, s string) {
 	wj.Show()
 }
 
-func socialMenu(w fyne.Window, a fyne.App) fyne.CanvasObject {
+func socialMenu(w fyne.Window, a fyne.App, n *Network) fyne.CanvasObject {
 	var socialBtn *widget.Button
 	groupMenu := fyne.NewMenu(
 		"Group",
-		fyne.NewMenuItem("CREATE", nil),
+		fyne.NewMenuItem("CREATE", func(){
+			go func(n *Network){
+				_, err := CreateGroup(n)
+				if err != nil {
+					log.Print(err)
+				}
+			}(n)
+		}),
 		fyne.NewMenuItem("JOIN", func() {
 			createMiniWindow(a, "JOIN")
 		}),
-		fyne.NewMenuItem("LEAVE", nil),
+		fyne.NewMenuItem("LEAVE", func() {
+			go func(n *Network){
+				err := LeaveGroup(n)
+				if err != nil {log.Print(err)}
+			}(n)
+		}),
 		fyne.NewMenuItem("INVITE", func() {
 			createMiniWindow(a, "INVITE")
 		}),
@@ -154,7 +167,7 @@ func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Con
 
 	explorationBtn := explorationMenu(w)
 	// inventoryBtn := inventoryMenu(w)
-	socialBtn := socialMenu(w, a)
+	socialBtn := socialMenu(w, a, network)
 	questBtn := questMenu(w)
 	playerBtn := playerMenu(w, network, a, actions)
 

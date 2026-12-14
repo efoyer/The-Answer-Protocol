@@ -31,25 +31,23 @@ func newNetwork(conn net.Conn) *Network {
 }
 		
 func (network *Network) checkCommand(response string) error{
-	line, open := <- network.responseChannel
-	if !open{return io.EOF}
+	line, err := network.waitResponse()
+	if err != nil {return err}
 
 	if line == response {return nil}
+	return protocol.ErrInternalError
+}
 
-	if line == "OK connected" {
-						network.connected = true
-						fmt.Println("CONNECTED =", network.connected)
-						return nil
-	}
-
+//retourne la ligne ou l'erreur
+func (network *Network) waitResponse() (string, error){
+	line, open := <- network.responseChannel
+	if !open{return "", io.EOF}
 	if strings.HasPrefix(line, "ERR "){
-			protocolError, err := protocol.GetError(line)
-			if err != nil {return err}
-			return protocolError
-	} else {
-		return protocol.ErrInternalError
+		protocolError, err := protocol.GetError(line)
+		if err != nil {return line, err}
+		return line, protocolError
 	}
-
+	return line, nil
 }
 
 func (network *Network) readServer() error{

@@ -56,6 +56,7 @@ var (
 	ErrNotInvited                  = &ProtocolError{code: 427, message: "NOT_INVITED"}
 	ErrInternalError               = &ProtocolError{code: 500, message: "INTERNAL_ERROR"}
 	ErrNotImplemented              = &ProtocolError{code: 501, message: "NOT_IMPLEMENTED"}
+	ErrInvalidResponse             = &ProtocolError{code: 502, message: "INVALID_RESPONSE_SERVER"}
 )
 
 
