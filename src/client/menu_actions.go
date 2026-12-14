@@ -46,10 +46,10 @@ func explorationMenu(w fyne.Window) fyne.CanvasObject {
 // 	return inventoryBtn
 // }
 
-func createMiniWindow(a fyne.App, s string) {
-	wj := a.NewWindow("JOIN")
+func createMiniWindow(a fyne.App, s string) fyne.Window {
+	wj := a.NewWindow(s)
 	wj.Resize(fyne.NewSize(500, 300))
-	wj.Show()
+	return wj
 }
 
 func socialMenu(w fyne.Window, a fyne.App, n *Network) fyne.CanvasObject {
@@ -74,7 +74,8 @@ func socialMenu(w fyne.Window, a fyne.App, n *Network) fyne.CanvasObject {
 			}(n)
 		}),
 		fyne.NewMenuItem("INVITE", func() {
-			createMiniWindow(a, "INVITE")
+			window := createMiniWindow(a, "INVITE")
+			showInviteWindow(window, n)
 		}),
 		fyne.NewMenuItem("SHOW", nil),
 	)

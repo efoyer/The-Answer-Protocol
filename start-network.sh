@@ -77,7 +77,13 @@ for command in go nc; do
     fi
 done
 
-if command -v kitty >/dev/null 2>&1; then
+# Sous GNOME, xterm passe par X11/XWayland et accepte les positions explicites.
+# Kitty natif Wayland laisse GNOME décider de l'emplacement des fenêtres.
+current_desktop=${XDG_CURRENT_DESKTOP:-}
+if [[ ":${current_desktop,,}:" == *:gnome:* && -n "${DISPLAY:-}" ]] &&
+    command -v xterm >/dev/null 2>&1; then
+    terminal=xterm
+elif command -v kitty >/dev/null 2>&1; then
     terminal=kitty
 elif command -v xterm >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
     terminal=xterm
@@ -91,11 +97,12 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
 fi
 printf 'Système détecté : %s — terminal : %s\n' "$os_name" "$terminal"
 
-# Sous Wayland, le compositeur gère la disposition ; xrandr est facultatif.
+# xterm accepte aussi une géométrie sous GNOME Wayland, via XWayland.
+# Les autres terminaux natifs Wayland restent gérés par leur compositeur.
 position_windows=false
 columns=80
 rows=24
-if [[ -z "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != wayland ]] &&
+if [[ "$terminal" == xterm || ( -z "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != wayland ) ]] &&
     command -v xrandr >/dev/null 2>&1; then
     monitor_geometry=$(xrandr --listmonitors 2>/dev/null | awk '
         NR > 1 { if (!first) first = $3; if ($2 ~ /\*/) primary = $3 }
@@ -113,6 +120,13 @@ if [[ -z "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != wayland ]] &&
             rows=$(( (cell_height - 40) / 15 ))
             position_windows=true
         fi
+    fi
+fi
+
+if [[ "$terminal" == xterm && "$position_windows" != true ]]; then
+    printf 'Disposition automatique indisponible : vérifie que xrandr peut lire les écrans.\n' >&2
+    if [[ "$os_id" == debian || " ${ID_LIKE:-} " == *" debian "* ]]; then
+        printf 'Dépendance Debian : sudo apt install x11-xserver-utils\n' >&2
     fi
 fi
 

@@ -9,7 +9,7 @@ import (
 	"tap/src/protocol"
 )
 
-var lstCommand = []string{"CREATE", "INVITE", "JOIN", "LEAVE", "SHOW"}
+var lstCommand = []string{"CREATE", "INVITE", "JOIN", "LEAVE", "SHOW", "CANDIDATES"}
 
 func parseGroupArgs(argsText string) (string, string, error){
 	subCommand, args, _ := strings.Cut(argsText, " ")
@@ -21,7 +21,7 @@ func parseGroupArgs(argsText string) (string, string, error){
 	if !slices.Contains(lstCommand, subCommand){
 		return "", "", protocol.ErrInvalidCommand
 	}
-	if (subCommand == "CREATE" || subCommand == "LEAVE" || subCommand == "SHOW") && strings.TrimSpace(args) != ""{
+	if (subCommand == "CREATE" || subCommand == "LEAVE" || subCommand == "SHOW" || subCommand == "CANDIDATES") && strings.TrimSpace(args) != ""{
 		return "", "", protocol.ErrInvalidArguments
 	}
 	if (subCommand == "INVITE" || subCommand == "JOIN") && strings.TrimSpace(args) == "" {
@@ -53,6 +53,10 @@ func handleGroup(argsText string, manager *group.Manager, session *Session, regi
 		return val
 	case "LEAVE":
 		val, err := leaveGroup(manager, registry, session)
+		if err != nil {return err.Error()}
+		return val
+	case "CANDIDATES":
+		val, err := showCandidate(manager, registry, session)
 		if err != nil {return err.Error()}
 		return val
 	default:
@@ -125,4 +129,15 @@ func showGroup(manager *group.Manager, registry *NameRegistry, session *Session)
 	registry.mu.Unlock()
 
 	return manager.ShowGroup(session.id, names)
+}
+
+func showCandidate(manager *group.Manager, registry *NameRegistry, session *Session) (string, error){
+	registry.mu.Lock()
+	names := make(map[uint64]string, len(registry.names))
+	for name, member := range registry.names {
+		names[member.id] = name
+	}
+	registry.mu.Unlock()
+	str, err := manager.ShowCandidate(session.id, names)
+	return str, err
 }

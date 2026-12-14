@@ -1,11 +1,18 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"tap/src/protocol"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
 )
 
+//LOGIQUE
 
 func CreateGroup(n *Network) (uint64, error){
 	n.mu.Lock()
@@ -31,4 +38,94 @@ func LeaveGroup(n *Network) error{
 	if err != nil {return err}
 	if response != "OK" {return protocol.ErrInvalidResponse}
 	return nil
+}
+
+func InviteGroup(n *Network, playerName string) error{
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	command := fmt.Sprintf("GROUP INVITE %s", playerName)
+	err := n.SendCommand(command)
+	if err != nil {return err}
+	response, err := n.waitResponse()
+	if err != nil {return err}
+	if response != fmt.Sprintf("OK invited=[%s] failed=[]", playerName) {return protocol.ErrInvalidResponse}
+	return nil
+}
+
+
+func GetCandidates(n *Network) ([]string, error){
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	playerList := []string{}
+	err := n.SendCommand("GROUP CANDIDATES")
+	if err != nil {return nil, err}
+
+	response, err := n.waitResponse()
+	if err != nil {return nil, err}
+
+	if !strings.HasPrefix(response, "OK players=") {return nil, protocol.ErrInvalidResponse}
+	response = strings.TrimPrefix(response, "OK players=")
+
+	err = json.Unmarshal([]byte(response), &playerList)
+	if err != nil {return nil, protocol.ErrInvalidResponse}
+	return playerList, nil
+}
+
+
+//GUI
+
+func showInviteWindow(w fyne.Window, n *Network) {
+	status := widget.NewLabel("Loading...")
+	status.Wrapping = fyne.TextWrapWord
+	playerListContainer := container.NewVBox()
+	w.SetContent(container.NewBorder(
+		status,
+		nil,
+		nil,
+		nil,
+		container.NewVScroll(playerListContainer),
+	))
+	w.Show()
+
+	sending := false
+	sendInvite := func(name string) {
+		if sending {
+			return
+		}
+		sending = true
+		status.SetText("Sending invitation to " + name + "...")
+
+		go func() {
+			err := InviteGroup(n, name)
+			fyne.Do(func() {
+				sending = false
+				if err != nil {
+					status.SetText("Could not invite " + name + ": " + err.Error())
+					return
+				}
+				status.SetText("Invitation sent to " + name)
+			})
+		}()
+	}
+
+	go func() {
+		candidatesList, err := GetCandidates(n)
+		fyne.Do(func() {
+			if err != nil {
+				status.SetText("Could not load players: " + err.Error())
+				return
+			}
+			if len(candidatesList) == 0 {
+				status.SetText("No players available.")
+				return
+			}
+			for _, name := range candidatesList {
+				playerListContainer.Add(widget.NewButton(name, func() {
+					sendInvite(name)
+				}))
+			}
+			status.SetText("Choose a player to invite.")
+		})
+	}()
 }

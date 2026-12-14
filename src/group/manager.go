@@ -1,6 +1,7 @@
 package group
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"strconv"
@@ -198,6 +199,21 @@ func (manager *Manager) MemberIDs(playerID uint64) ([]uint64, error){
 	return ids, nil
 }
 
+func (manager *Manager) ShowCandidate(playerID uint64, names map[uint64]string) (string, error) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	candidates := []string{}
+	for id, name := range names{
+		if id == playerID {continue}
+		if manager.HasInGroup(id) {continue}
+		candidates = append(candidates, name)
+	}
+	nameCand, err := json.Marshal(candidates)
+	if err != nil {return "", protocol.ErrInternalError}
+
+	return fmt.Sprintf("OK players=%s", string(nameCand)), nil
+}
+
 func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (string, error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
@@ -229,6 +245,7 @@ func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (str
 
 	return "", protocol.ErrNotInGroup
 }
+
 
 
 
