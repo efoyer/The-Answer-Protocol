@@ -72,6 +72,8 @@ func GetCandidates(n *Network) ([]string, error){
 	return playerList, nil
 }
 
+func GetInvitations(n *Network)
+
 
 //GUI
 
