@@ -79,9 +79,21 @@ func ParseConfig(cfg *Config) (*Config, error) {
 			return nil, fmt.Errorf("npc %q. Dialogue is required", npc_type)
 		} else {
 			for _, d := range npc.Dialogue {
-				if len(strings.TrimSpace(d)) < 1 {
-					return nil, fmt.Errorf("npc %q. Npc's dialogue cannot be empty", npc_type)
+				if strings.TrimSpace(d) == "" {
+					return nil, fmt.Errorf("npc %q. Npc's dialogue cannot be an empty string", npc_type)
 				}
+			}
+		}
+		if len(npc.Location) < 1 {
+			return nil, fmt.Errorf("npc %q. Location is required", npc_type)
+		}
+		for _, loc := range npc.Location {
+			_, ok := cfg.World.Locations[loc]
+			if strings.TrimSpace(loc) == "" {
+				return nil, fmt.Errorf("npc %q. Location name cannot be an empty string", npc_type)
+			}
+			if !ok {
+				return nil, fmt.Errorf("npc %q. %v is not a valid location", npc_type, loc)
 			}
 		}
 		if npc.Stats.Hp <= 0 {

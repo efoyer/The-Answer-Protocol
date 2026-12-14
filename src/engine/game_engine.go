@@ -45,7 +45,7 @@ func (e *Engine) run() {
 func (e *Engine) join(id uint64, name string) (err error) {
 	if p, exists := e.players[id]; exists {
 		p.Name = name
-		return errors.New("Player already exists")
+		return nil
 	}
 	p := &PlayerState{
 		ID:        id,
@@ -65,7 +65,7 @@ func (e *Engine) leave(id uint64) (err error) {
 		delete(e.players, id)
 		return nil
 	}
-	return errors.New("Payer does not exist")
+	return errors.New("Player does not exist")
 }
 
 func NewEngine(cfg *config.Config) *Engine {
@@ -77,7 +77,7 @@ func NewEngine(cfg *config.Config) *Engine {
 		startLoc:  cfg.Mechanics.StartLoc,
 		endLoc:    cfg.Mechanics.EndLoc,
 	}
-	for locname, _ := range cfg.World.Locations {
+	for locname := range cfg.World.Locations {
 		e.locations[locname] = &LocationState{
 			Players: make(map[uint64]bool),
 			Items:   make(map[string]int),

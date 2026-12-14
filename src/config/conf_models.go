@@ -13,6 +13,7 @@ type NPCConfig struct {
 	Name        string   `yaml:"name"`
 	Description string   `yaml:"description"`
 	Dialogue    []string `yaml:"dialogue"`
+	Location    []string `yaml:"locations"`
 	Stats       NPCStats `yaml:"stats"`
 }
 

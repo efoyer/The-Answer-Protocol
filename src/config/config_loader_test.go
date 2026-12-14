@@ -18,17 +18,17 @@ func TestLoadConfig(t *testing.T) {
 }
 
 func TestNoPathLoadConfig(t *testing.T) {
-	test, err := LoadConfig("")
-	if err != nil {
-		t.Fatalf("LoadConfig(''): FAIL -> %s", err)
+	_, err := LoadConfig("")
+	if err == nil {
+		t.Fatalf("LoadConfig(''): FAIL -> Empty path should return an Error")
 	}
-	fmt.Printf("Valid test: %v", *test)
+	fmt.Printf("Valid test: %v", err)
 }
 
 func TestInvalidPathLoadConfig(t *testing.T) {
-	test, err := LoadConfig("././config.yaml")
-	if err != nil {
-		t.Fatalf("LoadConfig(''): FAIL -> %s", err)
+	_, err := LoadConfig("././config.yaml")
+	if err == nil {
+		t.Fatalf("LoadConfig(''): FAIL -> Wrong path should return an Error")
 	}
-	fmt.Printf("Valid test: %v", *test)
+	fmt.Printf("Valid test: %v", err)
 }
