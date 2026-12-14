@@ -43,9 +43,10 @@ npcs:
     stats:
       hp: 10
 
-# mechanics:
-#   spawns_location: "Village Square"
-#   exit_location: "Dark Forest"
+mechanics:
+  start_location: "Village Square"
+  end_location: "Forest"
+  players_hp: 100
 
 # server:
 #   port: 8080

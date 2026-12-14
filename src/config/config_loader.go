@@ -84,9 +84,20 @@ func ParseConfig(cfg *Config) (*Config, error) {
 				}
 			}
 		}
-		if npc.Stats.Hp < 0 {
-			return nil, fmt.Errorf("npc %q. Hps should not be negative", npc_type)
+		if npc.Stats.Hp <= 0 {
+			return nil, fmt.Errorf("npc %q. Hps should be greater than 0", npc_type)
 		}
+	}
+	_, ok := cfg.World.Locations[cfg.Mechanics.StartLoc]
+	if !ok {
+		return nil, fmt.Errorf("mechanic start_location. %q is not a valid start location", cfg.Mechanics.StartLoc)
+	}
+	_, ok = cfg.World.Locations[cfg.Mechanics.EndLoc]
+	if !ok {
+		return nil, fmt.Errorf("mechanic end_location. %q is not a valid end location", cfg.Mechanics.EndLoc)
+	}
+	if cfg.Mechanics.Players_Hp <= 0 {
+		return nil, fmt.Errorf("mechanic players_hp. Players Hp should be greater than 0 (%v)", cfg.Mechanics.Players_Hp)
 	}
 	return cfg, nil
 }

@@ -28,12 +28,19 @@ type ItemConfig struct {
 	Obtainable  bool   `yaml:"obtainable"`
 }
 
+type MechanicConfig struct {
+	StartLoc   string `yaml:"start_location"`
+	EndLoc     string `yaml:"end_location"`
+	Players_Hp int    `yaml:"players_hp"`
+}
+
 type WorldConfig struct {
 	Locations map[string]LocationConfig `yaml:"locations"`
 }
 
 type Config struct {
-	World WorldConfig           `yaml:"world"`
-	Items map[string]ItemConfig `yaml:"items"`
-	Npcs  map[string]NPCConfig  `yaml:"npcs"`
+	World     WorldConfig           `yaml:"world"`
+	Items     map[string]ItemConfig `yaml:"items"`
+	Npcs      map[string]NPCConfig  `yaml:"npcs"`
+	Mechanics MechanicConfig        `yaml:"mechanics"`
 }
