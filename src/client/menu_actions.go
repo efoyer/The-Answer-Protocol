@@ -65,7 +65,8 @@ func socialMenu(w fyne.Window, a fyne.App, n *Network) fyne.CanvasObject {
 			}(n)
 		}),
 		fyne.NewMenuItem("JOIN", func() {
-			createMiniWindow(a, "JOIN")
+			window := createMiniWindow(a, "JOIN")
+			showJoinWindow(window, n)
 		}),
 		fyne.NewMenuItem("LEAVE", func() {
 			go func(n *Network){
