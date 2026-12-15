@@ -133,58 +133,12 @@ detect_terminal() {
 
 if ! terminal_bin=$(detect_terminal); then
     printf 'Aucun émulateur de terminal compatible trouvé (ex. kitty, alacritty, foot, konsole, gnome-terminal, xterm).\n' >&2
-# Sous GNOME, xterm passe par X11/XWayland et accepte les positions explicites.
-# Kitty natif Wayland laisse GNOME décider de l'emplacement des fenêtres.
-current_desktop=${XDG_CURRENT_DESKTOP:-}
-if [[ ":${current_desktop,,}:" == *:gnome:* && -n "${DISPLAY:-}" ]] &&
-    command -v xterm >/dev/null 2>&1; then
-    terminal=xterm
-elif command -v kitty >/dev/null 2>&1; then
-    terminal=kitty
-elif command -v xterm >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
-    terminal=xterm
-else
-    printf 'Installe Kitty (recommandé) ou xterm pour ouvrir les clients.\n' >&2
+    if [[ "$os_id" == cachyos || " ${ID_LIKE:-} " == *" arch "* ]]; then
+        printf 'Sur %s : sudo pacman -S kitty (ou xterm)\n' "$os_name" >&2
+    fi
     exit 1
 fi
-if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
-    printf 'Aucune session graphique détectée pour ouvrir les clients.\n' >&2
-    exit 1
-fi
-printf 'Système détecté : %s — terminal : %s\n' "$os_name" "$terminal"
-
-# xterm accepte aussi une géométrie sous GNOME Wayland, via XWayland.
-# Les autres terminaux natifs Wayland restent gérés par leur compositeur.
-position_windows=false
-columns=80
-rows=24
-if [[ "$terminal" == xterm || ( -z "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != wayland ) ]] &&
-    command -v xrandr >/dev/null 2>&1; then
-    monitor_geometry=$(xrandr --listmonitors 2>/dev/null | awk '
-        NR > 1 { if (!first) first = $3; if ($2 ~ /\*/) primary = $3 }
-        END { print primary ? primary : first }
-    ') || monitor_geometry=''
-    if [[ "$monitor_geometry" =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+([+-][0-9]+)([+-][0-9]+)$ ]]; then
-        screen_width=${BASH_REMATCH[1]}
-        screen_height=${BASH_REMATCH[2]}
-        screen_x=${BASH_REMATCH[3]}
-        screen_y=${BASH_REMATCH[4]}
-        cell_width=$(( (screen_width - 36) / 2 ))
-        cell_height=$(( (screen_height - 96) / 2 ))
-        if (( cell_width >= 196 && cell_height >= 115 )); then
-            columns=$(( (cell_width - 16) / 9 ))
-            rows=$(( (cell_height - 40) / 15 ))
-            position_windows=true
-        fi
-    fi
-fi
-
-if [[ "$terminal" == xterm && "$position_windows" != true ]]; then
-    printf 'Disposition automatique indisponible : vérifie que xrandr peut lire les écrans.\n' >&2
-    if [[ "$os_id" == debian || " ${ID_LIKE:-} " == *" debian "* ]]; then
-        printf 'Dépendance Debian : sudo apt install x11-xserver-utils\n' >&2
-    fi
-fi
+printf 'Système détecté : %s — terminal : %s\n' "$os_name" "$terminal_bin"
 
 hyprland=false
 hyprland_lua=false
@@ -235,21 +189,21 @@ move_gui_to_workspace() {
     printf 'Impossible de déplacer le client graphique sur le bureau 4.\n' >&2
 }
 
-# Grille 2 × 2 optionnelle uniquement sous X11 natif avec xterm + xrandr.
+# Grille 2 × 2 optionnelle sous X11 natif avec xterm + xrandr (taille par défaut sinon).
 use_x11_grid=false
 screen_x=0
 screen_y=0
 cell_width=0
 cell_height=0
-columns=0
-rows=0
+columns=80
+rows=24
 
-if [[ "$is_wayland" == false && "$terminal_bin" == "xterm" ]] && command -v xrandr >/dev/null 2>&1; then
+if [[ "$is_wayland" == false && ( "$terminal_bin" == "xterm" || "$terminal_bin" == "kitty" ) ]] && command -v xrandr >/dev/null 2>&1; then
     monitor_geometry=$(xrandr --listmonitors 2>/dev/null | awk '
         NR > 1 { if (!first) first = $3; if ($2 ~ /\*/) primary = $3 }
         END { print primary ? primary : first }
     ' || true)
-    if [[ "$monitor_geometry" =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)$ ]]; then
+    if [[ "$monitor_geometry" =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+([+-][0-9]+)([+-][0-9]+)$ ]]; then
         screen_width=${BASH_REMATCH[1]}
         screen_height=${BASH_REMATCH[2]}
         screen_x=${BASH_REMATCH[3]}
@@ -257,11 +211,20 @@ if [[ "$is_wayland" == false && "$terminal_bin" == "xterm" ]] && command -v xran
 
         cell_width=$(( (screen_width - 36) / 2 ))
         cell_height=$(( (screen_height - 96) / 2 ))
-        columns=$(( (cell_width - 16) / 9 ))
-        rows=$(( (cell_height - 40) / 15 ))
-        if (( columns >= 20 && rows >= 5 )); then
-            use_x11_grid=true
+        if (( cell_width >= 196 && cell_height >= 115 )); then
+            columns=$(( (cell_width - 16) / 9 ))
+            rows=$(( (cell_height - 40) / 15 ))
+            if [[ "$terminal_bin" == "xterm" ]]; then
+                use_x11_grid=true
+            fi
         fi
+    fi
+fi
+
+if [[ "$is_wayland" == false && "$terminal_bin" == "xterm" && "$use_x11_grid" != true ]]; then
+    printf 'Disposition automatique indisponible : vérifie que xrandr peut lire les écrans.\n' >&2
+    if [[ "$os_id" == debian || " ${ID_LIKE:-} " == *" debian "* ]]; then
+        printf 'Dépendance Debian : sudo apt install x11-xserver-utils\n' >&2
     fi
 fi
 
@@ -270,48 +233,65 @@ if nc -z -w 1 localhost 8080 2>/dev/null; then
     exit 1
 fi
 
+# Relance le script dans une fenêtre serveur dédiée sous Hyprland + kitty.
+if [[ "$hyprland" == true && "$terminal_bin" == "kitty" && "${TAP_SERVER_WINDOW:-}" != 1 ]]; then
+    printf 'Ouverture du serveur et des clients sur le bureau 4…\n'
+    launch_on_workspace kitty --title 'TAP — Serveur' --hold \
+        env TAP_SERVER_WINDOW=1 bash "$PWD/$(basename -- "${BASH_SOURCE[0]}")" "$@"
+    if [[ "$hyprland_lua" == true ]]; then
+        hyprctl dispatch 'hl.dsp.focus({ workspace = "4" })'
+    else
+        hyprctl dispatch workspace 4
+    fi
+    exit 0
+fi
+
 launch_terminal() {
     local client_index=$1
     local title=$2
     shift 2
     local cmd=("$@")
+    local terminal_command=()
 
     case "$terminal_bin" in
         alacritty)
-            alacritty -T "$title" -e "${cmd[@]}" &
+            terminal_command=(alacritty -T "$title" -e)
             ;;
         kitty)
-            kitty --title "$title" "${cmd[@]}" &
+            terminal_command=(kitty --title "$title"
+                -o remember_window_size=no
+                -o initial_window_width="${columns}c"
+                -o initial_window_height="${rows}c")
             ;;
         foot)
-            foot --title "$title" "${cmd[@]}" &
+            terminal_command=(foot --title "$title")
             ;;
         ghostty)
-            ghostty --title="$title" -e "${cmd[@]}" &
+            terminal_command=(ghostty --title="$title" -e)
             ;;
         wezterm)
-            wezterm start -- "${cmd[@]}" &
+            terminal_command=(wezterm start --)
             ;;
         konsole)
-            konsole -p "tabtitle=$title" -e "${cmd[@]}" &
+            terminal_command=(konsole -p "tabtitle=$title" -e)
             ;;
         gnome-terminal)
-            gnome-terminal --title="$title" -- "${cmd[@]}" &
+            terminal_command=(gnome-terminal --title="$title" --)
             ;;
         xfce4-terminal)
-            xfce4-terminal --title="$title" -x "${cmd[@]}" &
+            terminal_command=(xfce4-terminal --title="$title" -x)
             ;;
         mate-terminal)
-            mate-terminal --title="$title" -x "${cmd[@]}" &
+            terminal_command=(mate-terminal --title="$title" -x)
             ;;
         tilix)
-            tilix -t "$title" -e "${cmd[@]}" &
+            terminal_command=(tilix -t "$title" -e)
             ;;
         terminator)
-            terminator -T "$title" -x "${cmd[@]}" &
+            terminal_command=(terminator -T "$title" -x)
             ;;
         x-terminal-emulator)
-            x-terminal-emulator -T "$title" -e "${cmd[@]}" &
+            terminal_command=(x-terminal-emulator -T "$title" -e)
             ;;
         xterm)
             local xterm_args=(-T "$title" -bg '#1e1e2e' -fg '#cdd6f4')
@@ -320,9 +300,15 @@ launch_terminal() {
                 local y=$(( screen_y + 48 + ((client_index - 1) / 2) * (cell_height + 12) ))
                 xterm_args+=(-geometry "${columns}x${rows}+${x}+${y}")
             fi
-            xterm "${xterm_args[@]}" -e "${cmd[@]}" &
+            terminal_command=(xterm "${xterm_args[@]}" -e)
             ;;
     esac
+
+    if [[ "$hyprland" == true ]]; then
+        launch_on_workspace "${terminal_command[@]}" "${cmd[@]}"
+    else
+        "${terminal_command[@]}" "${cmd[@]}" &
+    fi
 }
 
 open_clients() {
@@ -341,26 +327,7 @@ open_clients() {
                     # Envoyer CONNECT, puis conserver la saisie interactive du terminal.
                     client_command=(bash -c '{ printf "CONNECT %s\n" "$1"; cat; } | nc localhost 8080' tap-client "$player_name")
                 fi
-                if [[ "$terminal" == kitty ]]; then
-                    terminal_command=(kitty --title "$client_title"
-                        -o remember_window_size=no
-                        -o initial_window_width="${columns}c"
-                        -o initial_window_height="${rows}c")
-                else
-                    geometry="${columns}x${rows}"
-                    if [[ "$position_windows" == true ]]; then
-                        x=$(( screen_x + 12 + ((client - 1) % 2) * (cell_width + 12) ))
-                        y=$(( screen_y + 48 + ((client - 1) / 2) * (cell_height + 12) ))
-                        printf -v geometry '%sx%s%+d%+d' "$columns" "$rows" "$x" "$y"
-                    fi
-                    terminal_command=(xterm -T "$client_title"
-                        -geometry "$geometry" -fn 9x15 -bg '#1e1e2e' -fg '#cdd6f4' -e)
-                fi
-                if [[ "$hyprland" == true ]]; then
-                    launch_on_workspace "${terminal_command[@]}" "${client_command[@]}"
-                else
-                    "${terminal_command[@]}" "${client_command[@]}" &
-                fi
+                launch_terminal "$client" "$client_title" "${client_command[@]}"
             done
             return
         fi

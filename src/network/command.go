@@ -5,10 +5,7 @@ import (
 	"log"
 	"slices"
 	"strings"
-<<<<<<< HEAD
 	"tap/src/engine"
-=======
->>>>>>> gui
 	"tap/src/group"
 	"tap/src/protocol"
 	"unicode"
@@ -74,37 +71,27 @@ func hasControlCharacters(message string) bool {
 	return false
 }
 
-func connect(argsText string, registry *NameRegistry, session *Session) (string, error){
-	var val string
-	n, err := connectCommand(argsText)
-	if err != nil {
-		return "", err
-	}
-	err = registry.Replace(session.name, n, session)
-	if err != nil {
-		return "", err
-	}
-	session.name = n
-	val = "OK connected"
-	return val, nil
-}
-
-func logout(session *Session, manager *group.Manager, registry *NameRegistry) (string, error){
+func logout(engine *engine.Engine, session *Session, manager *group.Manager, registry *NameRegistry) (string, error) {
 	receiverID, err := manager.Disconnect(session.id)
-	if err != nil {return "", err}
+	if err != nil {
+		return "", err
+	}
 	str := fmt.Sprintf("EVT GROUP LEAVE %s", session.name)
 	sendGroup(str, receiverID, registry)
 	registry.Release(session.name)
+	if err := engine.Leave(session.id); err != nil {
+		log.Print(err.Error())
+	}
 	session.name = ""
 	return "OK logged out", nil
 }
 
-func handleCommand(session *Session, registry *NameRegistry, command string, argsText string, manager *group.Manager) (string, bool){
-	if !validCommandName(command){
+func handleCommand(engine *engine.Engine, session *Session, registry *NameRegistry, command string, argsText string, manager *group.Manager) (string, bool) {
+	if !validCommandName(command) {
 		return protocol.ErrInvalidCommand.Error(), false
 	}
-	knownCommand := []string {"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
-							 "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS", "LOGOUT"}
+	knownCommand := []string{"QUIT", "CONNECT", "LOOK", "MOVE", "CHAT", "WHO", "GROUP", "TAKE", "DROP",
+		"INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS", "LOGOUT"}
 
 	arguments := strings.Fields(argsText)
 
@@ -128,18 +115,13 @@ func handleCommand(session *Session, registry *NameRegistry, command string, arg
 				val = protocol.ErrInvalidArguments.Error()
 			}
 		case "CONNECT":
-			res, err := connect(argsText, registry, session)
-			if err != nil {
-				val = err.Error()
-				break
-			}
-			val = res
+			val = Connect(argsText, session, registry, engine)
 		case "LOGOUT":
-			if len(arguments) != 0{
+			if len(arguments) != 0 {
 				val = protocol.ErrInvalidArguments.Error()
 				break
 			}
-			res, err := logout(session, manager, registry)
+			res, err := logout(engine, session, manager, registry)
 			if err != nil {
 				val = err.Error()
 				break

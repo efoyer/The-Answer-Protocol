@@ -184,10 +184,6 @@ func (manager *Manager) Disconnect(playerID uint64) ([]uint64, error) {
 			receiverID = append(receiverID, id)
 		}
 	}
-	err = manager.engine.Leave(playerID)
-	if err != nil {
-		return nil, protocol.ErrInternalError
-	}
 	return receiverID, err
 }
 
