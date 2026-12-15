@@ -72,6 +72,7 @@ func handleConnection(engine *engine.Engine, c net.Conn, registry *NameRegistry,
 		}
 		str := fmt.Sprintf("EVT GROUP LEAVE %s", session.name)
 		_, err = sendGroup(str, receiverID, registry)
+
 		if err != nil {
 			log.Print(err.Error())
 			return
