@@ -67,6 +67,12 @@ func ParseConfig(cfg *Config) (*Config, error) {
 				}
 			}
 		}
+		for item := range cfg.World.Locations[locname].Items {
+			_, ok := cfg.Items[item]
+			if !ok {
+				return nil, fmt.Errorf("location %q. %q is not a valid item", locname, item)
+			}
+		}
 	}
 	for npc_type, npc := range cfg.Npcs {
 		if len(strings.TrimSpace(npc.Name)) < 1 {
