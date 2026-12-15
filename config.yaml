@@ -9,15 +9,12 @@ world:
       description: "A bustling square with cobblestone paths."
       exits:
         north: "Village Square"
-      spawns:
-        - npc_type: "guard"
-          count: 1
     "Tavern":
-      description: "fdsfds"
+      description: "PlaceHolder"
       exits:
         south: "Forest"
     "Shop":
-      description: "fsdf"
+      description: "PlaceHolder"
       exits:
         north: "Tavern"
 
@@ -30,15 +27,19 @@ npcs:
   guard:
     name: "Village Guard"
     description: "A stern-looking guard watching over the square."
-    dialogue: ["Stay safe, traveler.", "The roads can be dangerous."]
+    dialogue:
+      - "npc.guard.greeting_1"
+      - "npc.guard.greeting_2"
     locations: ["Village Square"]
     stats:
       hp: 20
   merchant:
     name: "Shop Keeper"
     description: "A friendly merchant eager to trade."
-    dialogue: ["Welcome to my shop!", "What can I get for you today?"]
-    locations: [""]
+    dialogue:
+      - "npc.merchant.greeting_1"
+      - "npc.merchant.greeting_2"
+    locations: ["Shop"]
     stats:
       hp: 10
 

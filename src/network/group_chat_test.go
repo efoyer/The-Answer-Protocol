@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"tap/src/config"
+	"tap/src/engine"
 	"tap/src/group"
 	"tap/src/protocol"
 )
@@ -55,16 +57,31 @@ func (c *recordingConn) reset() {
 }
 
 type groupChatFixture struct {
+	engine   *engine.Engine
 	manager  *group.Manager
 	registry *NameRegistry
 	players  map[string]*Session
 	conns    map[string]*recordingConn
 }
 
-func newGroupChatFixture(t *testing.T, names ...string) *groupChatFixture {
+func newTestEngine(t *testing.T) *engine.Engine {
+	t.Helper()
+	cfg, err := config.LoadConfig("../../config.yaml")
+	if err != nil {
+		t.Fatalf("LoadConfig Error: %v", err)
+	}
+	cfg, err = config.ParseConfig(cfg)
+	if err != nil {
+		t.Fatalf("ParseConfig Error: %v", err)
+	}
+	return engine.NewEngine(cfg)
+}
+
+func newGroupChatFixture(t *testing.T, engine *engine.Engine, names ...string) *groupChatFixture {
 	t.Helper()
 	f := &groupChatFixture{
-		manager:  group.NewManager(1),
+		engine:   engine,
+		manager:  group.NewManager(engine, 1),
 		registry: &NameRegistry{names: make(map[string]*Session)},
 		players:  make(map[string]*Session),
 		conns:    make(map[string]*recordingConn),
@@ -87,7 +104,7 @@ func (f *groupChatFixture) command(t *testing.T, name, line string) string {
 		t.Fatalf("Unknown test player %q", name)
 	}
 	command, args := parseCommand(line)
-	response, closeConnection := handleCommand(session, f.registry, command, args, f.manager)
+	response, closeConnection := handleCommand(f.engine, session, f.registry, command, args, f.manager)
 	if closeConnection {
 		t.Fatalf("Command %q unexpectedly closes the connection", line)
 	}
@@ -213,7 +230,8 @@ func TestParseChatArgs(t *testing.T) {
 }
 
 func TestGroupCreate(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob")
 	f.expect(t, "Alice", "GROUP CREATE", "OK group=1")
 	f.expect(t, "Alice", "GROUP CREATE", protocol.ErrAlreadyInGroup.Error())
 	f.expect(t, "Bob", "GROUP CREATE", "OK group=2")
@@ -222,7 +240,8 @@ func TestGroupCreate(t *testing.T) {
 }
 
 func TestGroupInviteAndJoin(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.expect(t, "Alice", "GROUP INVITE Bob", "OK invited=[Bob] failed=[]")
 	f.expectMessages(t, "Bob", "EVT GROUP INVITE Alice\n")
@@ -238,6 +257,7 @@ func TestGroupInviteAndJoin(t *testing.T) {
 }
 
 func TestGroupJoinRefusals(t *testing.T) {
+	e := newTestEngine(t)
 	for _, tc := range []struct {
 		name, leader string
 		createGroup  bool
@@ -248,7 +268,7 @@ func TestGroupJoinRefusals(t *testing.T) {
 		{"not_invited", "Alice", true, protocol.ErrNotInvited.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newGroupChatFixture(t, "Alice", "Bob")
+			f := newGroupChatFixture(t, e, "Alice", "Bob")
 			if tc.createGroup {
 				f.create(t, "Alice")
 			}
@@ -262,7 +282,8 @@ func TestGroupJoinRefusals(t *testing.T) {
 }
 
 func TestGroupMultipleInvitations(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.expect(t, "Alice", "GROUP invite Bob Unknown Charlie", "OK invited=[Bob Charlie] failed=[Unknown]")
 	f.expectMessages(t, "Bob", "EVT GROUP INVITE Alice\n")
@@ -273,7 +294,8 @@ func TestGroupMultipleInvitations(t *testing.T) {
 }
 
 func TestGroupInviteRefusals(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.expect(t, "Alice", "GROUP INVITE Bob", "OK invited=[] failed=[Bob]")
 	f.create(t, "Alice")
 	f.expect(t, "Alice", "GROUP INVITE Alice", "OK invited=[] failed=[Alice]")
@@ -286,7 +308,8 @@ func TestGroupInviteRefusals(t *testing.T) {
 }
 
 func TestGroupFailedInviteDelivery(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.conns["Bob"].writeErr = io.ErrClosedPipe
 	f.expect(t, "Alice", "GROUP INVITE Bob Charlie", "OK invited=[Charlie] failed=[Bob]")
@@ -298,7 +321,8 @@ func TestGroupFailedInviteDelivery(t *testing.T) {
 }
 
 func TestGroupCancelCurrentInvitation(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob")
 	f.create(t, "Alice")
 	id := f.players["Bob"].id
 	invitation, err := f.manager.InviteGroup(f.players["Alice"].id, id)
@@ -312,9 +336,10 @@ func TestGroupCancelCurrentInvitation(t *testing.T) {
 }
 
 func TestGroupCancelOldInvitationPreservesReplacement(t *testing.T) {
+	e := newTestEngine(t)
 	for _, leader := range []string{"Alice", "Charlie"} {
 		t.Run("replacement_from_"+leader, func(t *testing.T) {
-			f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+			f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 			f.create(t, "Alice")
 			f.create(t, "Charlie")
 			id := f.players["Bob"].id
@@ -342,7 +367,8 @@ func TestGroupCancelOldInvitationPreservesReplacement(t *testing.T) {
 }
 
 func TestGroupCancelInvitationForWrongRecipient(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	invitation, err := f.manager.InviteGroup(f.players["Alice"].id, f.players["Bob"].id)
 	if err != nil {
@@ -354,7 +380,8 @@ func TestGroupCancelInvitationForWrongRecipient(t *testing.T) {
 }
 
 func TestGroupInvitationReplacement(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.create(t, "Charlie")
 	f.expect(t, "Alice", "GROUP INVITE Bob", "OK invited=[Bob] failed=[]")
@@ -364,7 +391,8 @@ func TestGroupInvitationReplacement(t *testing.T) {
 }
 
 func TestGroupInvitationSurvivesRename(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob")
 	f.create(t, "Alice")
 	f.expect(t, "Alice", "GROUP INVITE Bob", "OK invited=[Bob] failed=[]")
 	f.expect(t, "Alice", "CONNECT Élodie", "OK connected")
@@ -378,7 +406,8 @@ func TestGroupInvitationSurvivesRename(t *testing.T) {
 }
 
 func TestGroupShow(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.expect(t, "Alice", "GROUP SHOW", protocol.ErrNotInGroup.Error())
 	f.create(t, "Alice")
 	f.addMember(t, "Alice", "Bob")
@@ -396,7 +425,8 @@ func TestGroupShow(t *testing.T) {
 }
 
 func TestGroupLeave(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.addMember(t, "Alice", "Bob")
 	f.resetMessages()
@@ -412,7 +442,8 @@ func TestGroupLeave(t *testing.T) {
 }
 
 func TestGroupLeaderLeaves(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.addMember(t, "Alice", "Bob")
 	f.resetMessages()
@@ -426,7 +457,8 @@ func TestGroupLeaderLeaves(t *testing.T) {
 }
 
 func TestGroupLastMemberLeaves(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie", "David")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie", "David")
 	f.create(t, "Alice")
 	f.create(t, "Bob")
 	f.expect(t, "Alice", "GROUP INVITE Charlie", "OK invited=[Charlie] failed=[]")
@@ -449,7 +481,8 @@ func TestGroupLastMemberLeaves(t *testing.T) {
 }
 
 func TestGroupMemberIDsAreACopy(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob")
 	f.create(t, "Alice")
 	f.addMember(t, "Alice", "Bob")
 	ids, err := f.manager.MemberIDs(f.players["Alice"].id)
@@ -461,7 +494,8 @@ func TestGroupMemberIDsAreACopy(t *testing.T) {
 }
 
 func TestChatGlobal(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.expect(t, "Alice", "CHAT global Bonjour à tous 👋", "OK")
 	for _, name := range []string{"Alice", "Bob", "Charlie"} {
 		f.expectMessages(t, name, "EVT GLOBAL CHAT Alice Bonjour à tous 👋\n")
@@ -469,7 +503,8 @@ func TestChatGlobal(t *testing.T) {
 }
 
 func TestChatGroup(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.addMember(t, "Alice", "Bob")
 	f.resetMessages()
@@ -484,6 +519,7 @@ func TestChatGroup(t *testing.T) {
 }
 
 func TestChatRefusals(t *testing.T) {
+	e := newTestEngine(t)
 	for _, tc := range []struct{ input, want string }{
 		{"CHAT", protocol.ErrEmptyValue.Error()},
 		{"CHAT GLOBAL", protocol.ErrMessageMissing.Error()},
@@ -491,7 +527,7 @@ func TestChatRefusals(t *testing.T) {
 		{"CHAT ROOM Hello", protocol.ErrNotImplemented.Error()},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			f := newGroupChatFixture(t, "Alice", "Bob")
+			f := newGroupChatFixture(t, e, "Alice", "Bob")
 			f.expect(t, "Alice", tc.input, tc.want)
 			f.expectMessages(t, "Alice")
 			f.expectMessages(t, "Bob")
@@ -500,12 +536,13 @@ func TestChatRefusals(t *testing.T) {
 }
 
 func TestGroupAndChatRequireConnect(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice")
 	guestConn := &recordingConn{}
 	guest := &Session{id: 99, conn: guestConn}
 	for _, input := range []string{"GROUP CREATE", "GROUP INVITE Alice", "GROUP JOIN Alice", "GROUP LEAVE", "GROUP SHOW", "CHAT GLOBAL Hello", "CHAT GROUP Hello"} {
 		command, args := parseCommand(input)
-		response, _ := handleCommand(guest, f.registry, command, args, f.manager)
+		response, _ := handleCommand(f.engine, guest, f.registry, command, args, f.manager)
 		if response != protocol.ErrNotAuthenticated.Error() {
 			t.Fatalf("Unauthenticated %q: got %q", input, response)
 		}
@@ -517,7 +554,8 @@ func TestGroupAndChatRequireConnect(t *testing.T) {
 }
 
 func TestGroupBroadcastSkipsMissingAndFailedRecipients(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.conns["Bob"].writeErr = io.ErrClosedPipe
 	message := "EVT GROUP LEAVE David"
 	_, err := sendGroup(message, []uint64{999, f.players["Bob"].id, f.players["Alice"].id, f.players["Charlie"].id}, f.registry)
@@ -529,9 +567,10 @@ func TestGroupBroadcastSkipsMissingAndFailedRecipients(t *testing.T) {
 }
 
 func TestChatContinuesAfterWriteFailure(t *testing.T) {
+	e := newTestEngine(t)
 	for _, scope := range []string{"GLOBAL", "GROUP"} {
 		t.Run(scope, func(t *testing.T) {
-			f := newGroupChatFixture(t, "Alice", "Bob", "Charlie")
+			f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 			if scope == "GROUP" {
 				f.create(t, "Alice")
 				f.addMember(t, "Alice", "Bob")
@@ -553,7 +592,7 @@ func startGroupChatClient(t *testing.T, f *groupChatFixture, id uint64) (net.Con
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		handleConnection(server, f.registry, id, f.manager)
+		handleConnection(f.engine, server, f.registry, id, f.manager)
 	}()
 	t.Cleanup(func() {
 		client.Close()
@@ -592,7 +631,8 @@ func waitGroupChatDisconnect(t *testing.T, done <-chan struct{}) {
 }
 
 func TestGroupDisconnectWithoutMembership(t *testing.T) {
-	f := newGroupChatFixture(t)
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e)
 	client, _, done := startGroupChatClient(t, f, 50)
 	client.Close()
 	waitGroupChatDisconnect(t, done)
@@ -602,9 +642,10 @@ func TestGroupDisconnectWithoutMembership(t *testing.T) {
 }
 
 func TestGroupDisconnectNotifiesMembers(t *testing.T) {
+	e := newTestEngine(t)
 	for _, quit := range []bool{false, true} {
 		t.Run(fmt.Sprintf("QUIT=%t", quit), func(t *testing.T) {
-			f := newGroupChatFixture(t, "Bob")
+			f := newGroupChatFixture(t, e, "Bob")
 			// Alice utilisera l'identifiant 50 sur la vraie boucle de connexion.
 			f.manager.CreateGroup(50)
 			if _, err := f.manager.InviteGroup(50, f.players["Bob"].id); err != nil {
@@ -633,7 +674,8 @@ func TestGroupDisconnectNotifiesMembers(t *testing.T) {
 }
 
 func TestGroupDisconnectCancelsInvitation(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice")
 	f.create(t, "Alice")
 	if _, err := f.manager.InviteGroup(f.players["Alice"].id, 50); err != nil {
 		t.Fatal(err)
@@ -648,7 +690,8 @@ func TestGroupDisconnectCancelsInvitation(t *testing.T) {
 }
 
 func TestGroupLeaveThenDisconnectDoesNotNotifyTwice(t *testing.T) {
-	f := newGroupChatFixture(t, "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Bob")
 	f.manager.CreateGroup(f.players["Bob"].id)
 	if _, err := f.manager.InviteGroup(f.players["Bob"].id, 50); err != nil {
 		t.Fatal(err)
@@ -663,7 +706,8 @@ func TestGroupLeaveThenDisconnectDoesNotNotifyTwice(t *testing.T) {
 }
 
 func TestChatGroupDuringJoinAndLeave(t *testing.T) {
-	f := newGroupChatFixture(t, "Alice", "Bob")
+	e := newTestEngine(t)
+	f := newGroupChatFixture(t, e, "Alice", "Bob")
 	f.create(t, "Alice")
 	a, b := f.players["Alice"], f.players["Bob"]
 	start := make(chan struct{})

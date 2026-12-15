@@ -42,6 +42,14 @@ func (e *Engine) run() {
 	}
 }
 
+func (e *Engine) Join(id uint64, name string) error {
+	reply := make(chan error, 1)
+	e.actions <- func() {
+		reply <- e.join(id, name)
+	}
+	return <-reply
+}
+
 func (e *Engine) join(id uint64, name string) (err error) {
 	if p, exists := e.players[id]; exists {
 		p.Name = name
@@ -56,7 +64,16 @@ func (e *Engine) join(id uint64, name string) (err error) {
 	}
 	e.players[id] = p
 	e.locations[e.startLoc].Players[id] = true
+
 	return nil
+}
+
+func (e *Engine) Leave(id uint64) error {
+	reply := make(chan error, 1)
+	e.actions <- func() {
+		reply <- e.leave(id)
+	}
+	return <-reply
 }
 
 func (e *Engine) leave(id uint64) (err error) {
@@ -85,4 +102,8 @@ func NewEngine(cfg *config.Config) *Engine {
 	}
 	go e.run()
 	return e
+}
+
+func (e *Engine) Close() {
+	close(e.actions)
 }
