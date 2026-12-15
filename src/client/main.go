@@ -50,7 +50,7 @@ func main() {
 
 	w.Resize(fyne.NewSize(1800, 850))
 
-	infoTop := bar()
+	infoTop, playerLabel := bar()
 	topBar := container.NewVBox(
 		infoTop,
 	)
@@ -78,7 +78,7 @@ func main() {
 	mainArea.SetOffset(0.7)
 
 	actions := container.NewHBox()
-	actionButton(a, w, network, actions)
+	actionButton(a, w, network, actions, playerLabel)
 	actions.Refresh()
 	top := container.NewHBox(topBar, actions)
 	content := container.NewBorder(
@@ -124,7 +124,7 @@ func main() {
 
 	w.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
     if event.Name == fyne.Key0 {
-        connectSceen(a, w, network, actions)
+        connectSceen(a, w, network, actions, playerLabel)
     }})
 	w.SetContent(content)
 	w.ShowAndRun()

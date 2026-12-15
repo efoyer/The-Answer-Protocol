@@ -78,7 +78,10 @@ func socialMenu(w fyne.Window, a fyne.App, n *Network) fyne.CanvasObject {
 			window := createMiniWindow(a, "INVITE")
 			showInviteWindow(window, n)
 		}),
-		fyne.NewMenuItem("SHOW", nil),
+		fyne.NewMenuItem("SHOW", func() {
+			window := createMiniWindow(a, "Informations du groupe")
+			showInfoWindow(window, n)
+		}),
 	)
 
 	socialMenu := fyne.NewMenu(
@@ -121,13 +124,13 @@ func questMenu(w fyne.Window) fyne.CanvasObject {
 	return questBtn
 }
 
-func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Container) fyne.CanvasObject {
+func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Container, nameLabel *widget.Label) fyne.CanvasObject {
 	var playerBtn *widget.Button
 	playerMenu := fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions)
+			connectSceen(a, w, network, actions, nameLabel)
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
@@ -140,12 +143,13 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions)
+			connectSceen(a, w, network, actions, nameLabel)
 		}),
 		fyne.NewMenuItem("LOGOUT", func() {
 			network.DisconnectPlayer()
+			nameLabel.SetText("Player: unidentified")
 			network.connected = false
-			actionButton(a, w, network, actions)
+			actionButton(a, w, network, actions, nameLabel)
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
@@ -164,14 +168,14 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 	return playerBtn
 }
 
-func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container) fyne.CanvasObject {
+func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, playerLabel *widget.Label) fyne.CanvasObject {
 	actions.Objects = nil
 
 	explorationBtn := explorationMenu(w)
 	// inventoryBtn := inventoryMenu(w)
 	socialBtn := socialMenu(w, a, network)
 	questBtn := questMenu(w)
-	playerBtn := playerMenu(w, network, a, actions)
+	playerBtn := playerMenu(w, network, a, actions, playerLabel)
 
 	actions.Add(explorationBtn)
 	// actions.Add(inventoryBtn)
