@@ -2,6 +2,8 @@ package engine
 
 import (
 	"errors"
+	"fmt"
+	"log"
 	"tap/src/config"
 )
 
@@ -9,21 +11,21 @@ type PlayerState struct {
 	ID        uint64
 	Name      string
 	Location  string // clé actuelle dans Locations (ex: "Village Square")
-	HP        int
-	Inventory map[string]int // itemID -> quantité
-	Finished  bool           // a atteint la salle de fin
+	HP        uint64
+	Inventory map[string]uint64 // itemID -> quantité
+	Finished  bool              // a atteint la salle de fin
 }
 
 type NPCInstance struct {
 	Type          string // clé dans cfg.Npcs (ex: "guard")
-	HP            int    // initialisé depuis cfg.Npcs[Type].Stats.Hp
-	DialogueIndex int    // optionnel : pour faire tourner les répliques de dialogue
+	HP            uint64 // initialisé depuis cfg.Npcs[Type].Stats.Hp
+	DialogueIndex uint64 // optionnel : pour faire tourner les répliques de dialogue
 }
 
 type LocationState struct {
-	Players map[uint64]bool // IDs des joueurs actuellement dans cette salle
-	Items   map[string]int  // itemID -> quantité au sol (pour TAKE / DROP)
-	NPCs    []*NPCInstance  // PNJ/mobs vivants dans cette salle
+	Players map[uint64]bool   // IDs des joueurs actuellement dans cette salle
+	Items   map[string]uint64 // itemID -> quantité au sol (pour TAKE / DROP)
+	NPCs    []*NPCInstance    // PNJ/mobs vivants dans cette salle
 }
 
 type Engine struct {
@@ -42,6 +44,32 @@ func (e *Engine) run() {
 	}
 }
 
+func (e *Engine) Take(id uint64, item_name string) error {
+	reply := make(chan error, 1)
+	e.actions <- func() {
+		reply <- e.take(id, item_name)
+	}
+	return <-reply
+}
+
+func (e *Engine) take(id uint64, item_name string) error {
+	player, ok := e.players[id]
+	if !ok {
+		return fmt.Errorf("Take Error: `%v` is not a valid player id", id)
+	}
+	loc := player.Location
+	item, ok := e.locations[loc].Items[item_name]
+	log.Print(e.locations[loc].Items)
+	if !ok || item <= 0 {
+		return fmt.Errorf("Take Error: could not find `%v` in %v", item_name, loc)
+	} else {
+		e.locations[loc].Items[item_name] -= 1
+		player.Inventory[item_name] += 1
+	}
+	log.Print(e.locations[loc].Items)
+	return nil
+}
+
 func (e *Engine) Join(id uint64, name string) error {
 	reply := make(chan error, 1)
 	e.actions <- func() {
@@ -50,7 +78,7 @@ func (e *Engine) Join(id uint64, name string) error {
 	return <-reply
 }
 
-func (e *Engine) join(id uint64, name string) (err error) {
+func (e *Engine) join(id uint64, name string) error {
 	if p, exists := e.players[id]; exists {
 		p.Name = name
 		return nil
@@ -60,7 +88,7 @@ func (e *Engine) join(id uint64, name string) (err error) {
 		Name:      name,
 		Location:  e.startLoc,
 		HP:        e.cfg.Mechanics.Players_Hp,
-		Inventory: make(map[string]int),
+		Inventory: make(map[string]uint64),
 	}
 	e.players[id] = p
 	e.locations[e.startLoc].Players[id] = true
@@ -76,7 +104,7 @@ func (e *Engine) Leave(id uint64) error {
 	return <-reply
 }
 
-func (e *Engine) leave(id uint64) (err error) {
+func (e *Engine) leave(id uint64) error {
 	if p, exists := e.players[id]; exists {
 		delete(e.locations[p.Location].Players, id)
 		delete(e.players, id)
@@ -97,7 +125,7 @@ func NewEngine(cfg *config.Config) *Engine {
 	for locname := range cfg.World.Locations {
 		e.locations[locname] = &LocationState{
 			Players: make(map[uint64]bool),
-			Items:   make(map[string]int),
+			Items:   cfg.World.Locations[locname].Items,
 		}
 	}
 	go e.run()

@@ -64,9 +64,9 @@ func handleConnection(engine *engine.Engine, c net.Conn, registry *NameRegistry,
 	defer func() {
 		if session.name != "" {
 			registry.Release(session.name)
+			engine.Leave(session.id)
 		}
 		receiverID, err := manager.Disconnect(session.id)
-		engine.Leave(session.id)
 		if err != nil {
 			log.Print(err.Error())
 		}

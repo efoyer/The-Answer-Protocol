@@ -2,11 +2,11 @@ package config
 
 type SpawnConfig struct {
 	NPCType string `yaml:"npc_type"`
-	Count   int    `yaml:"count"`
+	Count   uint64 `yaml:"count"`
 }
 
 type NPCStats struct {
-	Hp int `yaml:"hp"`
+	Hp uint64 `yaml:"hp"`
 }
 
 type NPCConfig struct {
@@ -21,6 +21,7 @@ type LocationConfig struct {
 	Description string            `yaml:"description"`
 	Exits       map[string]string `yaml:"exits"`
 	Spawn       []SpawnConfig     `yaml:"spawns"`
+	Items       map[string]uint64 `yaml:"items"`
 }
 
 type ItemConfig struct {
@@ -32,7 +33,7 @@ type ItemConfig struct {
 type MechanicConfig struct {
 	StartLoc   string `yaml:"start_location"`
 	EndLoc     string `yaml:"end_location"`
-	Players_Hp int    `yaml:"players_hp"`
+	Players_Hp uint64 `yaml:"players_hp"`
 }
 
 type WorldConfig struct {

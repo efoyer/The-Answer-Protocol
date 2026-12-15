@@ -117,7 +117,12 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 		case "GROUP":
 			val = handleGroup(argsText, manager, session, registry)
 		case "TAKE":
-			val = "OK taken=<item-id>"
+			err := engine.Take(session.id, argsText)
+			if err != nil {
+				val = err.Error()
+			} else {
+				val = fmt.Sprintf("OK players=%v - %v", session.name, argsText)
+			}
 		case "DROP":
 			val = "OK dropped=<item-id>"
 		case "INVENTORY":

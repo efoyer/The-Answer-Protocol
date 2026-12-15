@@ -5,6 +5,8 @@ world:
       exits:
         north: "Tavern"
         east: "Shop"
+      items:
+        Frothy Ale: 1
     "Forest":
       description: "A bustling square with cobblestone paths."
       exits:
