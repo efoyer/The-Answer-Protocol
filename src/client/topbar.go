@@ -6,13 +6,24 @@ import (
 	"fyne.io/fyne/v2/container"
 )
 
-func bar() (fyne.CanvasObject, *widget.Label) {
-	playerLabel := widget.NewLabel("Player: unidentified")
+type InfoBar struct {
+	playerNameLabel widget.Label
+	HPLabel widget.Label
+	roomNameLabel widget.Label
+}
+
+func bar() (fyne.CanvasObject, *InfoBar) {
+	infoBar := &InfoBar{
+		playerNameLabel: *widget.NewLabel("Player: unidentified"),
+		HPLabel: *widget.NewLabel("HP:100"),
+		roomNameLabel: *widget.NewLabel("Room: unknown"),
+	}
+
 	topBar := container.NewHBox(
 		widget.NewLabel("TAPPPPP"),
-		widget.NewLabel("HP:100"),
-		widget.NewLabel("Room: unknown"),
-		playerLabel,
+		&infoBar.HPLabel,
+		&infoBar.roomNameLabel,
+		&infoBar.playerNameLabel,
 	)
-	return topBar, playerLabel
+	return topBar, infoBar
 }

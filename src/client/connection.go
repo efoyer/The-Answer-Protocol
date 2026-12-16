@@ -16,7 +16,7 @@ func pressConnexion(network *Network, nameInput string) error {
 	return nil
 }
 
-func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, a fyne.App, w fyne.Window, playerLabel *widget.Label) fyne.CanvasObject{
+func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, a fyne.App, w fyne.Window, infoBar *InfoBar) fyne.CanvasObject{
 	nameInput := widget.NewEntry()
 	titleConnexion := canvas.NewText("Enter your name:", color.White)
 	titleConnexion.Alignment = fyne.TextAlignCenter
@@ -32,8 +32,8 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 		}else {
 			errorLabel.SetText("Connexion reussi !")
 			network.connected = true
-			actionButton(a, w, network, actions, playerLabel)
-			playerLabel.SetText("Player: " + nameInput.Text)
+			actionButton(a, w, network, actions, infoBar)
+			infoBar.playerNameLabel.SetText("Player: " + nameInput.Text)
 			csw.Close()
 		}
 	}
@@ -53,10 +53,10 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 	return contain
 }
 
-func connectSceen(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, playerLabel *widget.Label) {
+func connectSceen(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, infoBar *InfoBar) {
 	csw := a.NewWindow("Connection")
 	csw.Resize(fyne.NewSize(600, 400))
-	conneform := connectionForm(network, csw, actions, a, w, playerLabel)
+	conneform := connectionForm(network, csw, actions, a, w, infoBar)
 	csw.SetContent(conneform)
 	csw.Show()
 }

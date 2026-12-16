@@ -124,13 +124,13 @@ func questMenu(w fyne.Window) fyne.CanvasObject {
 	return questBtn
 }
 
-func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Container, nameLabel *widget.Label) fyne.CanvasObject {
+func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Container, infoBar *InfoBar) fyne.CanvasObject {
 	var playerBtn *widget.Button
 	playerMenu := fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions, nameLabel)
+			connectSceen(a, w, network, actions, infoBar)
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
@@ -143,13 +143,13 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions, nameLabel)
+			connectSceen(a, w, network, actions, infoBar)
 		}),
 		fyne.NewMenuItem("LOGOUT", func() {
 			network.DisconnectPlayer()
-			nameLabel.SetText("Player: unidentified")
+			infoBar.playerNameLabel.SetText("Player: unidentified")
 			network.connected = false
-			actionButton(a, w, network, actions, nameLabel)
+			actionButton(a, w, network, actions, infoBar)
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
@@ -168,14 +168,14 @@ func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Conta
 	return playerBtn
 }
 
-func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, playerLabel *widget.Label) fyne.CanvasObject {
+func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, infoBar *InfoBar) fyne.CanvasObject {
 	actions.Objects = nil
 
 	explorationBtn := explorationMenu(w)
 	// inventoryBtn := inventoryMenu(w)
 	socialBtn := socialMenu(w, a, network)
 	questBtn := questMenu(w)
-	playerBtn := playerMenu(w, network, a, actions, playerLabel)
+	playerBtn := playerMenu(w, network, a, actions, infoBar)
 
 	actions.Add(explorationBtn)
 	// actions.Add(inventoryBtn)
