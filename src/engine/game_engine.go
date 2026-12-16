@@ -51,6 +51,33 @@ func (e *Engine) run() {
 	}
 }
 
+func (e *Engine) Drop(id uint64, item_name string) error {
+	reply := make(chan error, 1)
+
+	e.actions <- func() {
+		reply <- e.drop(id, item_name)
+	}
+	return <-reply
+}
+
+func (e *Engine) drop(id uint64, item_name string) error {
+	player, ok := e.players[id]
+	if !ok {
+		return protocol.ErrPlayerNotFound
+	}
+	item_cnt, ok := player.Inventory[item_name]
+	if item_cnt == 0 || !ok {
+		return protocol.ErrItemNotInInventory
+	}
+	loc, ok := e.locations[player.Location]
+	if !ok {
+		return protocol.ErrLocationNotFound
+	}
+	player.Inventory[item_name] -= 1
+	loc.Items[item_name] += 1
+	return nil
+}
+
 func (e *Engine) Look(id uint64) (string, error) {
 	type res struct {
 		loc LookView

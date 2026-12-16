@@ -154,7 +154,12 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 				val = fmt.Sprintf("OK taken=%v - %v", session.name, argsText)
 			}
 		case "DROP":
-			val = "OK dropped=<item-id>"
+			err := engine.Drop(session.id, argsText)
+			if err != nil {
+				val = err.Error()
+			} else {
+				val = fmt.Sprintf("OK dropped=%v", argsText)
+			}
 		case "INVENTORY":
 			val = "OK [<json-item-list>]"
 		case "TALK":
