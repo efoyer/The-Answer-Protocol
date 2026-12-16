@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"strings"
+	"tap/src/engine"
+	"log"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -23,8 +25,24 @@ func roomdetails() (fyne.CanvasObject, *widget.Label) {
 	), roomContent
 }
 
-func UpdateInfoRoom(infoBar *InfoBar, roomContent *widget.Label, name string, description string, exits []string){
-	infoBar.roomNameLabel.SetText("Room : " + name)
-	content := fmt.Sprintf("ROOM DETAILS\n\tDescription: %s\n\tExits: %v\n\tItems:\n\tPCs:", description, strings.Join(exits, ", "))
+func UpdateInfoRoom(infoBar *InfoBar, roomContent *widget.Label, lookView *engine.LookView){
+	infoBar.roomNameLabel.SetText("Room : " + lookView.Room)
+	content := fmt.Sprintf("ROOM DETAILS\n\tDescription: \n\tPlayers: %v\n\tItems: \n\tPCs:", strings.Join(lookView.Players, ", "))
 	roomContent.SetText(content)
+}
+
+func makeLookAction(n *Network, infoBar *InfoBar, roomContent *widget.Label) func(){
+	f := func(){
+		go func() {
+			lookView, err := n.Look()
+			if err != nil {
+				log.Print(err)
+				return
+			}
+			fyne.Do(func() {
+				UpdateInfoRoom(infoBar, roomContent, lookView)
+			})
+		}()
+	}
+	return f
 }

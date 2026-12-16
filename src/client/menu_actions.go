@@ -6,19 +6,19 @@ import (
 	"log"
 )
 
-func explorationMenu(w fyne.Window) fyne.CanvasObject {
+func explorationMenu(cui *ClientUI) fyne.CanvasObject {
 	var explorationBtn *widget.Button
 
 	explorationMenu := fyne.NewMenu(
 		"Exploration",
-		fyne.NewMenuItem("LOOK", nil),
+		fyne.NewMenuItem("LOOK", cui.onLook),
 		fyne.NewMenuItem("MOVE", nil),
 	)
 
 	explorationBtn = widget.NewButton("Exploration", func() {
 		widget.ShowPopUpMenuAtRelativePosition(
 			explorationMenu,
-			w.Canvas(),
+			cui.window.Canvas(),
 			fyne.NewPos(0, explorationBtn.Size().Height),
 			explorationBtn,
 		)
@@ -124,64 +124,46 @@ func questMenu(w fyne.Window) fyne.CanvasObject {
 	return questBtn
 }
 
-func playerMenu(w fyne.Window, network *Network, a fyne.App, actions *fyne.Container, infoBar *InfoBar) fyne.CanvasObject {
+func playerMenu(cUI *ClientUI) fyne.CanvasObject {
 	var playerBtn *widget.Button
 	playerMenu := fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions, infoBar)
+			connectSceen(cUI)
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
-			network.Disconnect()
-			a.Quit()
+			cUI.network.Disconnect()
+			cUI.app.Quit()
 		}),
 	)
-	if network.connected == true {
+	if cUI.network.connected == true {
 		playerMenu = fyne.NewMenu(
 		"Player",
 		fyne.NewMenuItem(
 			"CONNECT", func() {
-			connectSceen(a, w, network, actions, infoBar)
+			connectSceen(cUI)
 		}),
 		fyne.NewMenuItem("LOGOUT", func() {
-			network.DisconnectPlayer()
-			infoBar.playerNameLabel.SetText("Player: unidentified")
-			network.connected = false
-			actionButton(a, w, network, actions, infoBar)
+			cUI.network.DisconnectPlayer()
+			cUI.infoBar.playerNameLabel.SetText("Player: unidentified")
+			cUI.network.connected = false
+			cUI.actionButton()
 		}),
 		fyne.NewMenuItem(
 			"QUIT", func() {
-			network.Disconnect()
-			a.Quit()
+			cUI.network.Disconnect()
+			cUI.app.Quit()
 		}),
 	)}
 	playerBtn = widget.NewButton("Player", func() {
 		widget.ShowPopUpMenuAtRelativePosition(
 			playerMenu,
-			w.Canvas(),
+			cUI.window.Canvas(),
 			fyne.NewPos(0, playerBtn.Size().Height),
 			playerBtn,
 		)
 	})
 	return playerBtn
-}
-
-func actionButton(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, infoBar *InfoBar) fyne.CanvasObject {
-	actions.Objects = nil
-
-	explorationBtn := explorationMenu(w)
-	// inventoryBtn := inventoryMenu(w)
-	socialBtn := socialMenu(w, a, network)
-	questBtn := questMenu(w)
-	playerBtn := playerMenu(w, network, a, actions, infoBar)
-
-	actions.Add(explorationBtn)
-	// actions.Add(inventoryBtn)
-	actions.Add(socialBtn)
-	actions.Add(questBtn)
-	actions.Add(playerBtn)
-	actions.Refresh()
-	return actions
 }

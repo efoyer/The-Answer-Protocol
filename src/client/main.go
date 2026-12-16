@@ -55,8 +55,11 @@ func main() {
 		infoTop,
 	)
 
+	//Test commande LOOK
 	roomDetails, roomContent := roomdetails()
-	UpdateInfoRoom(infoBar, roomContent, "Village Square", "Une description qui envoie du lourd", []string{"caca", "pipi"})
+	makeLookAction(network, infoBar, roomContent)
+
+
 	inventory := inventory(w)
 	eventLog, eventLabel, scrollPanel := event()
 	showJournal := func(message string){
@@ -79,7 +82,15 @@ func main() {
 	mainArea.SetOffset(0.7)
 
 	actions := container.NewHBox()
-	actionButton(a, w, network, actions, infoBar)
+	clientUI := &ClientUI{
+		network: network,
+		app: a,
+		window: w,
+		actions: actions,
+		infoBar: infoBar,
+		onLook: makeLookAction(network, infoBar, roomContent),
+	}
+	clientUI.actionButton()
 	actions.Refresh()
 	top := container.NewHBox(topBar, actions)
 	content := container.NewBorder(
@@ -125,7 +136,7 @@ func main() {
 
 	w.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
     if event.Name == fyne.Key0 {
-        connectSceen(a, w, network, actions, infoBar)
+        connectSceen(clientUI)
     }})
 	w.SetContent(content)
 	w.ShowAndRun()
