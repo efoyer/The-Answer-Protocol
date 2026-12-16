@@ -1,6 +1,7 @@
 package group
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ type Manager struct {
 	groups         map[uint64]*Group
 	i              uint64
 	mu             sync.Mutex
-	pendingInvites map[uint64]*Invitation
+	pendingInvites map[uint64]map[uint64]*Invitation
 }
 
 //groups[id] = group
@@ -26,7 +27,7 @@ func NewManager(engine *engine.Engine, id uint64) *Manager {
 		engine:         engine,
 		groups:         make(map[uint64]*Group),
 		i:              id,
-		pendingInvites: make(map[uint64]*Invitation),
+		pendingInvites: make(map[uint64]map[uint64]*Invitation),
 	}
 }
 
@@ -51,16 +52,23 @@ func (manager *Manager) InviteGroup(leaderID uint64, inviteID uint64) (*Invitati
 		return nil, protocol.ErrAlreadyInGroup
 	}
 	invite := &Invitation{groupID: group.id}
-	manager.pendingInvites[inviteID] = invite
+	invitePlayer := manager.pendingInvites[inviteID]
+	if invitePlayer == nil {
+		invitePlayer = make(map[uint64]*Invitation)
+		manager.pendingInvites[inviteID] = invitePlayer
+	}
+	invitePlayer[group.id] = invite
 	return invite, nil
 }
 
 func (manager *Manager) CancelInvitation(receiverID uint64, invitation *Invitation) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	invite, exist := manager.pendingInvites[receiverID]
-	if exist && invite == invitation {
-		delete(manager.pendingInvites, receiverID)
+	if invitation == nil{return}
+	invitePlayer, _ := manager.pendingInvites[receiverID]
+	invite, exist := invitePlayer[invitation.groupID]
+	if exist && invite == invitation{
+		delete(invitePlayer, invitation.groupID)
 	}
 }
 
@@ -81,11 +89,10 @@ func (manager *Manager) CreateGroup(leaderID uint64) (string, error) {
 	return fmt.Sprintf("OK group=%d", group.id), nil
 }
 
-func (manager *Manager) HasInvited(playerId uint64, group *Group) error {
-	invite, exist := manager.pendingInvites[playerId]
-	if !exist || invite.groupID != group.id {
-		return protocol.ErrNotInvited
-	}
+func (manager *Manager) HasInvited(playerId uint64, group *Group) error{
+	playerInvite, exist := manager.pendingInvites[playerId]
+	invite, exist := playerInvite[group.id]
+	if !exist || invite.groupID != group.id {return protocol.ErrNotInvited}
 	return nil
 }
 
@@ -177,20 +184,14 @@ func (manager *Manager) Disconnect(playerID uint64) ([]uint64, error) {
 			receiverID = append(receiverID, id)
 		}
 	}
-	err = manager.engine.Leave(playerID)
-	if err != nil {
-		return nil, protocol.ErrInternalError
-	}
 	return receiverID, err
 }
 
 // attention de bien lock les mutex avant de faire appel a la fonction
 func (manager *Manager) deleteGroup(groupId uint64) {
 	delete(manager.groups, groupId)
-	for dest, id := range manager.pendingInvites {
-		if id.groupID == groupId {
-			delete(manager.pendingInvites, dest)
-		}
+	for _, invite := range manager.pendingInvites{
+		delete(invite, groupId)
 	}
 }
 
@@ -221,7 +222,12 @@ func (manager *Manager) GetGroup(playerId uint64) *Group {
 	return nil
 }
 
-func (manager *Manager) MemberIDs(playerID uint64) ([]uint64, error) {
+func (manager *Manager) GetLeaderIDGroup(groupId uint64) uint64{
+	return manager.groups[groupId].leaderID
+	
+}
+
+func (manager *Manager) MemberIDs(playerID uint64) ([]uint64, error){
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	group := manager.GetGroup(playerID)
@@ -236,6 +242,33 @@ func (manager *Manager) MemberIDs(playerID uint64) ([]uint64, error) {
 		}
 	}
 	return ids, nil
+}
+
+func (manager *Manager) ShowCandidate(playerID uint64, names map[uint64]string) (string, error) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	candidates := []string{}
+	for id, name := range names{
+		if id == playerID {continue}
+		if manager.HasInGroup(id) {continue}
+		candidates = append(candidates, name)
+	}
+	nameCand, err := json.Marshal(candidates)
+	if err != nil {return "", protocol.ErrInternalError}
+
+	return fmt.Sprintf("OK players=%s", string(nameCand)), nil
+}
+
+func (manager *Manager) ShowInvitation(playerID uint64, names map[uint64]string) []uint64 {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	invitations := []uint64{}
+	for groupID := range manager.pendingInvites[playerID] {
+		group, exists := manager.groups[groupID]
+		if !exists {continue}
+		invitations = append(invitations, group.leaderID)
+	}
+	return invitations
 }
 
 func (manager *Manager) ShowGroup(playerID uint64, names map[uint64]string) (string, error) {

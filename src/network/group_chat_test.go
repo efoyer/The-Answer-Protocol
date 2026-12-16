@@ -379,15 +379,19 @@ func TestGroupCancelInvitationForWrongRecipient(t *testing.T) {
 	f.expect(t, "Bob", "GROUP JOIN Alice", "OK group=1")
 }
 
-func TestGroupInvitationReplacement(t *testing.T) {
+func TestGroupMultiplePendingInvitationsFromDifferentLeaders(t *testing.T) {
 	e := newTestEngine(t)
 	f := newGroupChatFixture(t, e, "Alice", "Bob", "Charlie")
 	f.create(t, "Alice")
 	f.create(t, "Charlie")
 	f.expect(t, "Alice", "GROUP INVITE Bob", "OK invited=[Bob] failed=[]")
 	f.expect(t, "Charlie", "GROUP INVITE Bob", "OK invited=[Bob] failed=[]")
-	f.expect(t, "Bob", "GROUP JOIN Alice", protocol.ErrNotInvited.Error())
-	f.expect(t, "Bob", "GROUP JOIN Charlie", "OK group=2")
+	// Les deux invitations restent actives jusqu'à ce que Bob rejoigne un groupe.
+	f.expect(t, "Bob", "GROUP JOIN Alice", "OK group=1")
+	f.expect(t, "Bob", "GROUP JOIN Charlie", protocol.ErrAlreadyInGroup.Error())
+	f.expect(t, "Bob", "GROUP LEAVE", "OK")
+	// Rejoindre Alice a consommé toutes les invitations en attente de Bob.
+	f.expect(t, "Bob", "GROUP JOIN Charlie", protocol.ErrNotInvited.Error())
 }
 
 func TestGroupInvitationSurvivesRename(t *testing.T) {
