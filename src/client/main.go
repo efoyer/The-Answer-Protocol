@@ -55,7 +55,8 @@ func main() {
 		infoTop,
 	)
 
-	roomDetails := roomdetails()
+	roomDetails, roomContent := roomdetails()
+	UpdateInfoRoom(infoBar, roomContent, "Village Square", "Une description qui envoie du lourd", []string{"caca", "pipi"})
 	inventory := inventory(w)
 	eventLog, eventLabel, scrollPanel := event()
 	showJournal := func(message string){
