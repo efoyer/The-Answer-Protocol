@@ -15,13 +15,19 @@ func (e *ProtocolError) Error() string {
 	return fmt.Sprintf("ERR %03d %s", e.code, e.message)
 }
 
-func GetError(line string) (*ProtocolError, error){
+func GetError(line string) (*ProtocolError, error) {
 	parts := strings.SplitN(line, " ", 3)
-	if len(parts) != 3{return nil, ErrTooArguments}
+	if len(parts) != 3 {
+		return nil, ErrTooArguments
+	}
 	_, codeString, message := parts[0], parts[1], parts[2]
 	code, err := strconv.Atoi(codeString)
-	if err != nil {return nil, err}
-	if message == "" {return nil, ErrInvalidArguments}
+	if err != nil {
+		return nil, err
+	}
+	if message == "" {
+		return nil, ErrInvalidArguments
+	}
 	return &ProtocolError{message: message, code: code}, nil
 }
 
@@ -42,6 +48,7 @@ var (
 	// Extensions du projet.
 	ErrInvalidCommand              = &ProtocolError{code: 400, message: "INVALID_COMMAND"}
 	ErrNotAuthenticated            = &ProtocolError{code: 403, message: "NOT_AUTHENTICATED"}
+	ErrLocationNotFound            = &ProtocolError{code: 407, message: "LOCATION_NOT_FOUND"}
 	ErrUnknownCommand              = &ProtocolError{code: 410, message: "UNKNOWN_COMMAND"}
 	ErrMessageTooLong              = &ProtocolError{code: 413, message: "MESSAGE_TOO_LONG"}
 	ErrInvalidUTF8                 = &ProtocolError{code: 415, message: "INVALID_UTF8"}
@@ -58,5 +65,3 @@ var (
 	ErrNotImplemented              = &ProtocolError{code: 501, message: "NOT_IMPLEMENTED"}
 	ErrInvalidResponse             = &ProtocolError{code: 502, message: "INVALID_RESPONSE_SERVER"}
 )
-
-
