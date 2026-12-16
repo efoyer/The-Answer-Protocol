@@ -128,8 +128,12 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 			}
 			val = res
 		case "LOOK":
-			val = "OK <json-data> (a faire)"
-
+			res, err := engine.Look(session.id)
+			if err != nil {
+				val = err.Error()
+				break
+			}
+			val = fmt.Sprintf("OK %v", res)
 		case "MOVE":
 			val = protocol.ErrNotImplemented.Error()
 		case "CHAT":
@@ -147,7 +151,7 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 			if err != nil {
 				val = err.Error()
 			} else {
-				val = fmt.Sprintf("OK players=%v - %v", session.name, argsText)
+				val = fmt.Sprintf("OK taken=%v - %v", session.name, argsText)
 			}
 		case "DROP":
 			val = "OK dropped=<item-id>"

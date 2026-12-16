@@ -21,8 +21,7 @@ world:
         north: "Tavern"
 
 items:
-  ale:
-    name: "Frothy Ale"
+  Frothy Ale:
     description: "A refreshing drink that restores energy."
     obtainable: true
 npcs:

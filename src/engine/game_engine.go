@@ -1,11 +1,18 @@
 package engine
 
 import (
-	"errors"
-	"fmt"
+	"encoding/json"
 	"log"
 	"tap/src/config"
+	"tap/src/protocol"
 )
+
+type LookView struct {
+	Room    string
+	Players []string          `json:"players"`
+	Items   map[string]uint64 `json:"items"`
+	NPCs    []*NPCInstance    `json:"npcs"`
+}
 
 type PlayerState struct {
 	ID        uint64
@@ -23,7 +30,7 @@ type NPCInstance struct {
 }
 
 type LocationState struct {
-	Players map[uint64]bool   // IDs des joueurs actuellement dans cette salle
+	Players []uint64          // IDs des joueurs actuellement dans cette salle
 	Items   map[string]uint64 // itemID -> quantité au sol (pour TAKE / DROP)
 	NPCs    []*NPCInstance    // PNJ/mobs vivants dans cette salle
 }
@@ -44,6 +51,58 @@ func (e *Engine) run() {
 	}
 }
 
+func (e *Engine) Look(id uint64) (string, error) {
+	type res struct {
+		loc LookView
+		err error
+	}
+	reply := make(chan res, 1)
+	e.actions <- func() {
+		loc, err := e.look(id)
+		reply <- res{loc, err}
+	}
+	result := <-reply
+	loc, err := json.Marshal(result.loc)
+	if err != nil {
+		return "", protocol.ErrInternalError
+	}
+	log.Print(e.players)
+	return string(loc), result.err
+}
+
+func (e *Engine) look(id uint64) (LookView, error) {
+	var res LookView
+	player, ok := e.players[id]
+	if !ok {
+		return LookView{}, protocol.ErrPlayerNotFound
+	}
+	location, ok := e.locations[player.Location]
+	if !ok {
+		return LookView{}, protocol.ErrLocationNotFound
+	}
+	presentItems := make(map[string]uint64, 0)
+	for itemName, itemCount := range location.Items {
+		if itemCount >= 1 {
+			presentItems[itemName] = itemCount
+		}
+	}
+	playerNames := make([]string, 0, len(location.Players))
+	for _, pid := range location.Players {
+		if p, ok := e.players[pid]; ok {
+			playerNames = append(playerNames, p.Name)
+		}
+	}
+	res.Room = player.Location
+	res.Items = presentItems
+	res.Players = playerNames
+	if location.NPCs != nil {
+		res.NPCs = location.NPCs
+	} else {
+		res.NPCs = make([]*NPCInstance, 0)
+	}
+	return res, nil
+}
+
 func (e *Engine) Take(id uint64, item_name string) error {
 	reply := make(chan error, 1)
 	e.actions <- func() {
@@ -55,18 +114,17 @@ func (e *Engine) Take(id uint64, item_name string) error {
 func (e *Engine) take(id uint64, item_name string) error {
 	player, ok := e.players[id]
 	if !ok {
-		return fmt.Errorf("Take Error: `%v` is not a valid player id", id)
+		return protocol.ErrPlayerNotFound
 	}
 	loc := player.Location
 	item, ok := e.locations[loc].Items[item_name]
 	log.Print(e.locations[loc].Items)
 	if !ok || item <= 0 {
-		return fmt.Errorf("Take Error: could not find `%v` in %v", item_name, loc)
+		return protocol.ErrItemNotFound
 	} else {
 		e.locations[loc].Items[item_name] -= 1
 		player.Inventory[item_name] += 1
 	}
-	log.Print(e.locations[loc].Items)
 	return nil
 }
 
@@ -91,7 +149,7 @@ func (e *Engine) join(id uint64, name string) error {
 		Inventory: make(map[string]uint64),
 	}
 	e.players[id] = p
-	e.locations[e.startLoc].Players[id] = true
+	e.locations[e.startLoc].Players = append(e.locations[e.startLoc].Players, id)
 
 	return nil
 }
@@ -105,12 +163,18 @@ func (e *Engine) Leave(id uint64) error {
 }
 
 func (e *Engine) leave(id uint64) error {
-	if p, exists := e.players[id]; exists {
-		delete(e.locations[p.Location].Players, id)
+	if _, exists := e.players[id]; exists {
+		for _, loc := range e.locations {
+			for i, uint := range loc.Players {
+				if uint == id {
+					loc.Players = append(loc.Players[:i], loc.Players[i+1:]...)
+				}
+			}
+		}
 		delete(e.players, id)
 		return nil
 	}
-	return errors.New("Player does not exist")
+	return protocol.ErrPlayerNotFound
 }
 
 func NewEngine(cfg *config.Config) *Engine {
@@ -124,7 +188,7 @@ func NewEngine(cfg *config.Config) *Engine {
 	}
 	for locname := range cfg.World.Locations {
 		e.locations[locname] = &LocationState{
-			Players: make(map[uint64]bool),
+			Players: make([]uint64, 0),
 			Items:   cfg.World.Locations[locname].Items,
 		}
 	}
