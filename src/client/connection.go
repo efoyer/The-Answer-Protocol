@@ -34,6 +34,7 @@ func connectionForm(cui *ClientUI, connectionWindow fyne.Window) fyne.CanvasObje
 			cui.network.connected = true
 			cui.actionButton()
 			cui.infoBar.playerNameLabel.SetText("Player: " + nameInput.Text)
+			cui.onLook()
 			connectionWindow.Close()
 		}
 	}

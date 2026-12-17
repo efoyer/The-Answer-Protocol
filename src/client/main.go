@@ -49,18 +49,26 @@ func main() {
 	w := a.NewWindow("TAP answer proto")
 
 	w.Resize(fyne.NewSize(1800, 850))
+	
 
 	infoTop, infoBar := bar()
 	topBar := container.NewVBox(
 		infoTop,
 	)
-
-	//Test commande LOOK
+	actions := container.NewHBox()
 	roomDetails, roomContent := roomdetails()
-	makeLookAction(network, infoBar, roomContent)
+	clientUI := &ClientUI{
+			network: network,
+			app: a,
+			window: w,
+			actions: actions,
+			infoBar: infoBar,
+			onLook: makeLookAction(network, infoBar, roomContent),
+	}
+	
+	clientUI.onLook()
 
-
-	inventory := inventory(w)
+	inventory := inventory(clientUI)
 	eventLog, eventLabel, scrollPanel := event()
 	showJournal := func(message string){
 		fyne.Do(func() {
@@ -81,15 +89,7 @@ func main() {
 	mainArea := container.NewHSplit(leftArea, rightArea)
 	mainArea.SetOffset(0.7)
 
-	actions := container.NewHBox()
-	clientUI := &ClientUI{
-		network: network,
-		app: a,
-		window: w,
-		actions: actions,
-		infoBar: infoBar,
-		onLook: makeLookAction(network, infoBar, roomContent),
-	}
+
 	clientUI.actionButton()
 	actions.Refresh()
 	top := container.NewHBox(topBar, actions)
@@ -104,7 +104,6 @@ func main() {
 	go func(){
 		journal := network.GetJournal()
 		for event := range journal{
-			// network.ParseEvent(event)
 			showJournal(event)
 		}
 		fmt.Println("Journal channel closed")

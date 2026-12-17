@@ -16,6 +16,8 @@ type connectionCallbacks struct {
 	identified func()
 	loggedOut  func()
 	rejected   func(error)
+	response   func(string)
+	event      func(string)
 }
 
 // observeConnection lit l'accueil, identifie le joueur puis affiche les messages.
@@ -56,6 +58,9 @@ func observeConnection(conn net.Conn, name string, callbacks connectionCallbacks
 			return err
 		}
 		if strings.HasPrefix(line, "EVT ") {
+			if callbacks.event != nil {
+				callbacks.event(line)
+			}
 			continue
 		}
 		if strings.HasPrefix(line, "ERR ") {
@@ -71,10 +76,16 @@ func observeConnection(conn net.Conn, name string, callbacks connectionCallbacks
 		return err
 	}
 	callbacks.identified()
-	// Continuer à afficher les événements tant que la connexion reste ouverte.
 	for scanner.Scan() {
 		line := scanner.Text()
 		callbacks.logLine("< " + line)
+		if strings.HasPrefix(line, "EVT ") {
+			if callbacks.event != nil {
+				callbacks.event(line)
+			}
+			continue
+		}
+		conn.SetReadDeadline(time.Time{})
 		switch {
 		case line == "OK connected":
 			callbacks.identified()
@@ -84,6 +95,10 @@ func observeConnection(conn net.Conn, name string, callbacks connectionCallbacks
 			return nil
 		case strings.HasPrefix(line, "ERR "):
 			callbacks.rejected(errors.New(line))
+		default:
+			if callbacks.response != nil {
+				callbacks.response(line)
+			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -97,7 +112,9 @@ func writeCommand(conn net.Conn, command string, logLine func(string)) error {
 	if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return err
 	}
-	logLine("> " + command)
+	if logLine != nil {
+		logLine("> " + command)
+	}
 	_, err := fmt.Fprintln(conn, command)
 	return err
 }

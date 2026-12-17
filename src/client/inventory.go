@@ -1,12 +1,14 @@
 package main
 
 import (
+	"log"
+
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/widget"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
 )
 
-func actionInventory(w fyne.Window, lst []string) fyne.CanvasObject {
+func actionInventory(lst []string, cUI *ClientUI) fyne.CanvasObject {
 	box := container.NewVBox()
 	for _, item := range lst {
 
@@ -15,12 +17,19 @@ func actionInventory(w fyne.Window, lst []string) fyne.CanvasObject {
 			menuInv := fyne.NewMenu(
 				item,
 				fyne.NewMenuItem("TAKE", nil),
-				fyne.NewMenuItem("DROP", nil),
+				fyne.NewMenuItem("DROP", func() {
+					err := cUI.network.Drop(item)
+					if err != nil {
+						log.Print(err)
+						return
+					}
+					cUI.onLook()
+				}),
 			)
 
 			widget.ShowPopUpMenuAtRelativePosition(
 				menuInv,
-				w.Canvas(),
+				cUI.window.Canvas(),
 				fyne.NewPos(itemBtn.Size().Width, 1),
 				itemBtn,
 			)})
@@ -29,10 +38,10 @@ func actionInventory(w fyne.Window, lst []string) fyne.CanvasObject {
 	return box
 }
 
-func inventory(w fyne.Window) fyne.CanvasObject {
+func inventory(cUI *ClientUI) fyne.CanvasObject {
 	inventHeader := TextAlign("Inventory")
 	lst := []string{"pizza", "tacos", "kebab", "miammiam", "abcd", "qqqq"}
-	actionBtn := actionInventory(w, lst)
+	actionBtn := actionInventory(lst, cUI)
 
 	return container.NewBorder(
 		inventHeader,

@@ -189,3 +189,42 @@ func (n *Network) Take(name string) error{
 	if !strings.HasPrefix(response, "OK taken=") {return protocol.ErrInvalidResponse}
 	return nil
 }
+
+func (n *Network) Drop(name string) error{
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	if name == "" {return protocol.ErrEmptyValue}
+
+	err := n.SendCommand("DROP " + name)
+	if err != nil {return err}
+
+	response, err := n.waitResponse()
+	if err != nil {return err}
+
+	if !strings.HasPrefix(response, "OK dropped=") {return protocol.ErrInvalidResponse}
+	return nil
+}
+
+
+func (n *Network) Inventory() (map[string]uint64, error){
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	err := n.SendCommand("INVENTORY")
+	if err != nil {return nil, err}
+
+	response, err := n.waitResponse()
+	if err != nil {return nil, err}
+
+	if !strings.HasPrefix(response, "OK ") {return nil, protocol.ErrInvalidResponse}
+	
+	response = strings.TrimPrefix(response, "OK ")
+
+	inventoryResult := map[string]uint64{}
+	err = json.Unmarshal([]byte(response), &inventoryResult)
+	if err != nil {return nil, err}
+
+	return inventoryResult, nil
+
+}

@@ -99,7 +99,7 @@ func TestObserveConnectionRejectsUnexpectedGreeting(t *testing.T) {
 	}
 }
 
-func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
+func TestCommandsAcrossLogoutAndReconnect(t *testing.T) {
 	server, client := net.Pipe()
 	defer client.Close()
 	server.SetDeadline(time.Now().Add(5 * time.Second))
@@ -116,6 +116,10 @@ func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
 			{"LOGOUT", "EVT GLOBAL CHAT Bob Bonjour\nOK logged out\n"},
 			{"CONNECT Taken", "ERR 201 NAME_IN_USE\n"},
 			{"CONNECT Bob", "EVT STATS players=2\nOK connected\n"},
+			{"LOOK", "EVT GLOBAL CHAT Alice Salut\nOK {\"Room\":\"Village Square\",\"items\":{\"Frothy Ale\":1}}\n"},
+			{"TAKE Frothy Ale", "OK taken=Bob - Frothy Ale\n"},
+			{"INVENTORY", "OK {\"Frothy Ale\":1}\n"},
+			{"DROP Frothy Ale", "OK dropped=Frothy Ale\n"},
 			{"QUIT", "OK bye\n"},
 		} {
 			line, err := reader.ReadString('\n')
@@ -139,6 +143,7 @@ func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
 		lines = append(lines, line)
 	}
 	events := make(chan string, 4)
+	chatEvents := make(chan string, 3)
 	result := make(chan error, 1)
 	go func() {
 		result <- observeConnection(client, "Alice", connectionCallbacks{
@@ -146,6 +151,8 @@ func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
 			identified: func() { events <- "identified" },
 			loggedOut:  func() { events <- "logged out" },
 			rejected:   func(err error) { events <- err.Error() },
+			response:   func(line string) { events <- line },
+			event:      func(line string) { chatEvents <- line },
 		})
 	}()
 	waitEvent := func(want string) {
@@ -166,6 +173,10 @@ func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
 		{"LOGOUT", "logged out"},
 		{"CONNECT Taken", "ERR 201 NAME_IN_USE"},
 		{"CONNECT Bob", "identified"},
+		{"LOOK", `OK {"Room":"Village Square","items":{"Frothy Ale":1}}`},
+		{"TAKE Frothy Ale", "OK taken=Bob - Frothy Ale"},
+		{"INVENTORY", `OK {"Frothy Ale":1}`},
+		{"DROP Frothy Ale", "OK dropped=Frothy Ale"},
 	} {
 		if err := writeCommand(client, step.command, logLine); err != nil {
 			t.Fatal(err)
@@ -180,6 +191,15 @@ func TestLogoutReconnectAndQuitOnSameConnection(t *testing.T) {
 	}
 	if err := <-serverResult; err != nil {
 		t.Fatal(err)
+	}
+	close(chatEvents)
+	wantEvents := []string{"EVT GLOBAL CHAT Bob Bonjour", "EVT STATS players=2", "EVT GLOBAL CHAT Alice Salut"}
+	var gotEvents []string
+	for event := range chatEvents {
+		gotEvents = append(gotEvents, event)
+	}
+	if !slices.Equal(gotEvents, wantEvents) {
+		t.Errorf("events=%q, want %q", gotEvents, wantEvents)
 	}
 	logMu.Lock()
 	defer logMu.Unlock()

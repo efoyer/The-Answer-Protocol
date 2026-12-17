@@ -1,31 +1,53 @@
 package main
 
 import (
-	"image/color"
+	"fmt"
+	"strings"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
-// chatPanel construit uniquement l'interface : aucun message réseau n'est envoyé.
-func chatPanel() fyne.CanvasObject {
-	chatMessages := widget.NewLabel("Aucun message pour le moment.")
-	chatMessages.Wrapping = fyne.TextWrapWord
-	chatScroll := container.NewVScroll(chatMessages)
-	chatHistory := container.NewThemeOverride(container.NewStack(
-		canvas.NewRectangle(color.NRGBA{R: 24, G: 24, B: 24, A: 255}), chatScroll,
-	), theme.DarkTheme())
+type chatView struct {
+	content fyne.CanvasObject
+	history *textLog
+	message *widget.Entry
+}
 
-	messageInput := widget.NewEntry()
-	messageInput.SetPlaceHolder("Écrire un message…")
+func newChatView(send func(string)) *chatView {
+	history := newTextLog()
+	scope := widget.NewSelect([]string{"GLOBAL", "GROUP"}, nil)
+	scope.SetSelected("GLOBAL")
 
-	// À brancher : sendButton.OnTapped pour l'envoi au serveur.
-	// messageInput.OnSubmitted permettra aussi d'envoyer avec la touche Entrée.
-	sendButton := widget.NewButton("Envoyer", nil)
-	inputRow := container.NewBorder(nil, nil, nil, sendButton, messageInput)
+	message := widget.NewEntry()
+	message.SetPlaceHolder("Message")
+	sendMessage := func() {
+		text := strings.TrimSpace(message.Text)
+		if text == "" {
+			return
+		}
+		send("CHAT " + scope.Selected + " " + text)
+	}
+	message.OnSubmitted = func(string) { sendMessage() }
+	input := container.NewBorder(nil, nil, scope, widget.NewButton("Envoyer", sendMessage), message)
+	return &chatView{
+		content: container.NewBorder(nil, input, nil, nil, history.content),
+		history: history,
+		message: message,
+	}
+}
 
-	return container.NewBorder(widget.NewLabel("Chat"), inputRow, nil, nil, chatHistory)
+func (chat *chatView) messageSent(args string) {
+	_, sent, _ := strings.Cut(args, " ")
+	if strings.TrimSpace(chat.message.Text) == sent {
+		chat.message.SetText("")
+	}
+}
+
+func (chat *chatView) addEvent(line string) {
+	parts := strings.SplitN(line, " ", 5)
+	if len(parts) == 5 && parts[0] == "EVT" && parts[2] == "CHAT" {
+		chat.history.append(fmt.Sprintf("[%s] %s · %s", parts[1], parts[3], parts[4]))
+	}
 }
