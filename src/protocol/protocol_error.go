@@ -46,6 +46,7 @@ var (
 	ErrSendFailed         = &ProtocolError{code: 901, message: "SEND_FAILED"}
 
 	// Extensions du projet.
+	ErrParsingError                = &ProtocolError{code: 302, message: "INVALID_CONFIG"}
 	ErrInvalidCommand              = &ProtocolError{code: 400, message: "INVALID_COMMAND"}
 	ErrNotAuthenticated            = &ProtocolError{code: 403, message: "NOT_AUTHENTICATED"}
 	ErrLocationNotFound            = &ProtocolError{code: 407, message: "LOCATION_NOT_FOUND"}

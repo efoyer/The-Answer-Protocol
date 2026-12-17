@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"tap/src/config"
 	"tap/src/protocol"
@@ -258,11 +257,6 @@ func NewEngine(cfg *config.Config) *Engine {
 			}
 		}
 	}
-	data, err := json.MarshalIndent(e.locations, "", "  ")
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println(string(data))
 	go e.run()
 	return e
 }
