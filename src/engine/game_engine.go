@@ -78,7 +78,7 @@ func (e *Engine) status(id uint64) (string, error) {
 	} else {
 		var curr_state string
 		for state, threshold := range e.cfg.Mechanics.Status_States {
-			if player.HP >= threshold {
+			if player.HP >= *threshold {
 				curr_state = state
 				break
 			}

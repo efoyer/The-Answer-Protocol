@@ -54,7 +54,7 @@ mechanics:
   end_location: "Forest"
   players_hp: 100
   status_states:
-    BABA: 50
+    healthy: 100
     peperoni: 1
     AAAAAAA: 0
 

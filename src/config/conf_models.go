@@ -24,10 +24,10 @@ type ItemConfig struct {
 }
 
 type MechanicConfig struct {
-	StartLoc      string            `yaml:"start_location"`
-	EndLoc        string            `yaml:"end_location"`
-	Players_Hp    uint64            `yaml:"players_hp"`
-	Status_States map[string]uint64 `yaml:"status_states"`
+	StartLoc      string             `yaml:"start_location"`
+	EndLoc        string             `yaml:"end_location"`
+	Players_Hp    uint64             `yaml:"players_hp"`
+	Status_States map[string]*uint64 `yaml:"status_states"`
 }
 
 type WorldConfig struct {
