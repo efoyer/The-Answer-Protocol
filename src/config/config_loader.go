@@ -128,5 +128,17 @@ func ParseConfig(cfg *Config) (*Config, error) {
 	if cfg.Mechanics.Players_Hp <= 0 {
 		return nil, configErr("mechanic players_hp. Players Hp should be greater than 0 (%v)", cfg.Mechanics.Players_Hp)
 	}
+	var prev_thres uint64 = 0
+	for state_name, threshold := range cfg.Mechanics.Status_States {
+		if threshold > cfg.Mechanics.Players_Hp {
+			return nil, configErr("mechanic player_states. State threshold cannot be higher than max player health (%v)", state_name)
+		}
+		if prev_thres != 0 {
+			if threshold >= prev_thres {
+				return nil, configErr("mechanic player_states. State thresholds shouldn't overlapp (%v - %v)", state_name)
+			}
+		}
+		prev_thres = threshold
+	}
 	return cfg, nil
 }

@@ -172,7 +172,13 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 		case "ATTACK":
 			val = "OK <combat-result>"
 		case "STATUS":
-			val = "OK {hp, max_hp, status}"
+			res, err := engine.Status(session.id)
+			if err != nil {
+				val = err.Error()
+			} else {
+				log.Print(val)
+				val = fmt.Sprintf("OK %v", res)
+			}
 		case "QUEST":
 			val = "OK <quest-data>"
 		case "QUESTS":

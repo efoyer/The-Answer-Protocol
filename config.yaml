@@ -53,6 +53,10 @@ mechanics:
   start_location: "Village Square"
   end_location: "Forest"
   players_hp: 100
+  status_states:
+    BABA: 50
+    peperoni: 1
+    AAAAAAA: 0
 
 # server:
 #   port: 8080

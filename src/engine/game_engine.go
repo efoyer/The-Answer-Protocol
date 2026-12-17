@@ -7,6 +7,12 @@ import (
 	"tap/src/protocol"
 )
 
+type StatusView struct {
+	Hp    uint64
+	HpMax uint64
+	State string
+}
+
 type LookView struct {
 	Room    string
 	Players []string                `json:"players"`
@@ -48,6 +54,44 @@ func (e *Engine) run() {
 	ch := e.actions
 	for fn := range ch {
 		fn()
+	}
+}
+
+func (e *Engine) Status(id uint64) (string, error) {
+	type result struct {
+		res string
+		err error
+	}
+	reply := make(chan result, 1)
+	e.actions <- func() {
+		res, err := e.status(id)
+		reply <- result{res, err}
+	}
+	res := <-reply
+	return res.res, res.err
+}
+
+func (e *Engine) status(id uint64) (string, error) {
+	player, ok := e.players[id]
+	if !ok {
+		return "", protocol.ErrPlayerNotFound
+	} else {
+		var curr_state string
+		for state, threshold := range e.cfg.Mechanics.Status_States {
+			if player.HP >= threshold {
+				curr_state = state
+				break
+			}
+		}
+		status, err := json.Marshal(StatusView{
+			Hp:    player.HP,
+			HpMax: e.cfg.Mechanics.Players_Hp,
+			State: curr_state,
+		})
+		if err != nil {
+			return "", protocol.ErrInternalError
+		}
+		return string(status), err
 	}
 }
 
