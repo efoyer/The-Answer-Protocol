@@ -173,3 +173,19 @@ func (n *Network) Look() (*engine.LookView, error){
 	return lookResult, nil
 
 }
+
+func (n *Network) Take(name string) error{
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	if name == "" {return protocol.ErrEmptyValue}
+
+	err := n.SendCommand("TAKE " + name)
+	if err != nil {return err}
+
+	response, err := n.waitResponse()
+	if err != nil {return err}
+
+	if !strings.HasPrefix(response, "OK taken=") {return protocol.ErrInvalidResponse}
+	return nil
+}
