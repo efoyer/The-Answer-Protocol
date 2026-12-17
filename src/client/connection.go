@@ -16,7 +16,7 @@ func pressConnexion(network *Network, nameInput string) error {
 	return nil
 }
 
-func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, a fyne.App, w fyne.Window, playerLabel *widget.Label) fyne.CanvasObject{
+func connectionForm(cui *ClientUI, connectionWindow fyne.Window) fyne.CanvasObject {
 	nameInput := widget.NewEntry()
 	titleConnexion := canvas.NewText("Enter your name:", color.White)
 	titleConnexion.Alignment = fyne.TextAlignCenter
@@ -26,15 +26,15 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 	errorLabel.Importance = widget.DangerImportance
 
 	connect := func() {
-		err := pressConnexion(network, nameInput.Text)
+		err := pressConnexion(cui.network, nameInput.Text)
 		if err != nil {
 			errorLabel.SetText(err.Error())
 		}else {
 			errorLabel.SetText("Connexion reussi !")
-			network.connected = true
-			actionButton(a, w, network, actions, playerLabel)
-			playerLabel.SetText("Player: " + nameInput.Text)
-			csw.Close()
+			cui.network.connected = true
+			cui.actionButton()
+			cui.infoBar.playerNameLabel.SetText("Player: " + nameInput.Text)
+			connectionWindow.Close()
 		}
 	}
 
@@ -53,10 +53,10 @@ func connectionForm(network *Network, csw fyne.Window, actions *fyne.Container, 
 	return contain
 }
 
-func connectSceen(a fyne.App, w fyne.Window, network *Network, actions *fyne.Container, playerLabel *widget.Label) {
-	csw := a.NewWindow("Connection")
+func connectSceen(cui *ClientUI) {
+	csw := cui.app.NewWindow("Connection")
 	csw.Resize(fyne.NewSize(600, 400))
-	conneform := connectionForm(network, csw, actions, a, w, playerLabel)
+	conneform := connectionForm(cui, csw)
 	csw.SetContent(conneform)
 	csw.Show()
 }

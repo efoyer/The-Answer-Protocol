@@ -50,12 +50,16 @@ func main() {
 
 	w.Resize(fyne.NewSize(1800, 850))
 
-	infoTop, playerLabel := bar()
+	infoTop, infoBar := bar()
 	topBar := container.NewVBox(
 		infoTop,
 	)
 
-	roomDetails := roomdetails()
+	//Test commande LOOK
+	roomDetails, roomContent := roomdetails()
+	makeLookAction(network, infoBar, roomContent)
+
+
 	inventory := inventory(w)
 	eventLog, eventLabel, scrollPanel := event()
 	showJournal := func(message string){
@@ -78,7 +82,15 @@ func main() {
 	mainArea.SetOffset(0.7)
 
 	actions := container.NewHBox()
-	actionButton(a, w, network, actions, playerLabel)
+	clientUI := &ClientUI{
+		network: network,
+		app: a,
+		window: w,
+		actions: actions,
+		infoBar: infoBar,
+		onLook: makeLookAction(network, infoBar, roomContent),
+	}
+	clientUI.actionButton()
 	actions.Refresh()
 	top := container.NewHBox(topBar, actions)
 	content := container.NewBorder(
@@ -124,7 +136,7 @@ func main() {
 
 	w.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
     if event.Name == fyne.Key0 {
-        connectSceen(a, w, network, actions, playerLabel)
+        connectSceen(clientUI)
     }})
 	w.SetContent(content)
 	w.ShowAndRun()

@@ -7,7 +7,9 @@ import (
 	"net"
 	"strings"
 	"tap/src/protocol"
+	"tap/src/engine"
 	"sync"
+	"encoding/json"
 )
 
 type Network struct {
@@ -147,4 +149,27 @@ func (n *Network) readMessage() (string, error) {
 func (n *Network) SendCommand(command string) error {
 	_, err := fmt.Fprintln(n.conn, command)
 	return err
+}
+
+func (n *Network) Look() (*engine.LookView, error){
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	err := n.SendCommand("LOOK")
+	if err != nil {return nil, err}
+
+	response, err := n.waitResponse()
+	if err != nil {return nil, err}
+
+	if !strings.HasPrefix(response, "OK ") {return nil, protocol.ErrInvalidResponse}
+	
+	response = strings.TrimPrefix(response, "OK ")
+
+	lookResult := &engine.LookView{}
+	err = json.Unmarshal([]byte(response), lookResult)
+	if err != nil {return nil, err}
+
+	if lookResult.Room == ""{return nil, protocol.ErrInvalidResponse}
+	return lookResult, nil
+
 }
