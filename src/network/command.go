@@ -161,13 +161,18 @@ func handleCommand(engine *engine.Engine, session *Session, registry *NameRegist
 				val = fmt.Sprintf("OK dropped=%v", argsText)
 			}
 		case "INVENTORY":
-			val = "OK [<json-item-list>]"
+			res, err := engine.Inventory(session.id)
+			if err != nil {
+				val = err.Error()
+			} else {
+				val = fmt.Sprintf("OK %v", res)
+			}
 		case "TALK":
 			val = "OK <dialogue>"
 		case "ATTACK":
 			val = "OK <combat-result>"
 		case "STATUS":
-			val = "oK {hp, max_hp, status}"
+			val = "OK {hp, max_hp, status}"
 		case "QUEST":
 			val = "OK <quest-data>"
 		case "QUESTS":

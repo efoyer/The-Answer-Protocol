@@ -7,6 +7,13 @@ world:
         east: "Shop"
       items:
         Frothy Ale: 1
+      npcs:
+        guard:
+          - "Village Guard 1"
+          - "Village Guard 2"
+        captain_marcus:
+          - "Captain Marcus"
+
     "Forest":
       description: "A bustling square with cobblestone paths."
       exits:
@@ -26,21 +33,19 @@ items:
     obtainable: true
 npcs:
   guard:
-    name: "Village Guard"
-    description: "A stern-looking guard watching over the square."
-    dialogue:
-      - "npc.guard.greeting_1"
-      - "npc.guard.greeting_2"
-    locations: ["Village Square"]
+    description: "A stern-looking guard..."
+    dialogue: ["npc.guard.greeting_1"]
     stats:
       hp: 20
+
+  captain_marcus:
+    base: "guard"
+  
   merchant:
-    name: "Shop Keeper"
     description: "A friendly merchant eager to trade."
     dialogue:
       - "npc.merchant.greeting_1"
       - "npc.merchant.greeting_2"
-    locations: ["Shop"]
     stats:
       hp: 10
 

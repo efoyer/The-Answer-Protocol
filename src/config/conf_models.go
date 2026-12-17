@@ -10,22 +10,20 @@ type NPCStats struct {
 }
 
 type NPCConfig struct {
-	Name        string   `yaml:"name"`
+	Base        string   `yaml:"base"`
 	Description string   `yaml:"description"`
 	Dialogue    []string `yaml:"dialogue"`
-	Location    []string `yaml:"locations"`
 	Stats       NPCStats `yaml:"stats"`
 }
 
 type LocationConfig struct {
-	Description string            `yaml:"description"`
-	Exits       map[string]string `yaml:"exits"`
-	Spawn       []SpawnConfig     `yaml:"spawns"`
-	Items       map[string]uint64 `yaml:"items"`
+	Description string              `yaml:"description"`
+	Exits       map[string]string   `yaml:"exits"`
+	Items       map[string]uint64   `yaml:"items"`
+	Npcs        map[string][]string `yaml:"npcs"`
 }
 
 type ItemConfig struct {
-	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
 	Obtainable  bool   `yaml:"obtainable"`
 }

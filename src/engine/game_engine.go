@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"tap/src/config"
 	"tap/src/protocol"
@@ -9,9 +10,9 @@ import (
 
 type LookView struct {
 	Room    string
-	Players []string          `json:"players"`
-	Items   map[string]uint64 `json:"items"`
-	NPCs    []*NPCInstance    `json:"npcs"`
+	Players []string                `json:"players"`
+	Items   map[string]uint64       `json:"items"`
+	NPCs    map[string]*NPCInstance `json:"npcs"`
 }
 
 type PlayerState struct {
@@ -30,9 +31,9 @@ type NPCInstance struct {
 }
 
 type LocationState struct {
-	Players []uint64          // IDs des joueurs actuellement dans cette salle
-	Items   map[string]uint64 // itemID -> quantité au sol (pour TAKE / DROP)
-	NPCs    []*NPCInstance    // PNJ/mobs vivants dans cette salle
+	Players []uint64                // IDs des joueurs actuellement dans cette salle
+	Items   map[string]uint64       // itemID -> quantité au sol (pour TAKE / DROP)
+	NPCs    map[string]*NPCInstance // PNJ/mobs vivants dans cette salle
 }
 
 type Engine struct {
@@ -49,6 +50,33 @@ func (e *Engine) run() {
 	for fn := range ch {
 		fn()
 	}
+}
+
+func (e *Engine) Inventory(id uint64) (string, error) {
+	type result struct {
+		res string
+		err error
+	}
+	reply := make(chan result, 1)
+
+	e.actions <- func() {
+		res, err := e.inventory(id)
+		reply <- result{res, err}
+	}
+	res := <-reply
+	return res.res, res.err
+}
+
+func (e *Engine) inventory(id uint64) (string, error) {
+	player, ok := e.players[id]
+	if !ok {
+		return "", protocol.ErrPlayerNotFound
+	}
+	inv, err := json.Marshal(player.Inventory)
+	if err != nil {
+		return "", protocol.ErrInternalError
+	}
+	return string(inv), nil
 }
 
 func (e *Engine) Drop(id uint64, item_name string) error {
@@ -125,7 +153,7 @@ func (e *Engine) look(id uint64) (LookView, error) {
 	if location.NPCs != nil {
 		res.NPCs = location.NPCs
 	} else {
-		res.NPCs = make([]*NPCInstance, 0)
+		res.NPCs = make(map[string]*NPCInstance, 0)
 	}
 	return res, nil
 }
@@ -217,8 +245,24 @@ func NewEngine(cfg *config.Config) *Engine {
 		e.locations[locname] = &LocationState{
 			Players: make([]uint64, 0),
 			Items:   cfg.World.Locations[locname].Items,
+			NPCs:    make(map[string]*NPCInstance, 0),
+		}
+		for npcType, npcNames := range cfg.World.Locations[locname].Npcs {
+			for _, name := range npcNames {
+				npcInstance := NPCInstance{
+					Type:          npcType,
+					HP:            cfg.Npcs[npcType].Stats.Hp,
+					DialogueIndex: 0,
+				}
+				e.locations[locname].NPCs[name] = &npcInstance
+			}
 		}
 	}
+	data, err := json.MarshalIndent(e.locations, "", "  ")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(data))
 	go e.run()
 	return e
 }

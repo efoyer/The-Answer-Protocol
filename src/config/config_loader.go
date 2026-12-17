@@ -1,8 +1,10 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 
@@ -25,6 +27,11 @@ func LoadConfig(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(data))
 	return &cfg, nil
 }
 
@@ -59,52 +66,58 @@ func ParseConfig(cfg *Config) (*Config, error) {
 			}
 
 		}
-		if len(loc.Spawn) > 0 {
-			for _, npctype := range loc.Spawn {
-				_, ok := cfg.Npcs[npctype.NPCType]
-				if !ok {
-					return nil, fmt.Errorf("location %q. %q is not a valid npc type", locname, npctype.NPCType)
-				}
-			}
-		}
 		for item := range cfg.World.Locations[locname].Items {
 			_, ok := cfg.Items[item]
 			if !ok {
 				return nil, fmt.Errorf("location %q. %q is not a valid item", locname, item)
 			}
 		}
+		for npcType, npc_names := range loc.Npcs {
+			for _, name := range npc_names {
+				if len(strings.TrimSpace(name)) < 1 {
+					return nil, fmt.Errorf("location %q. NPC name is required", locname)
+				}
+			}
+			_, ok := cfg.Npcs[npcType]
+			if !ok {
+				return nil, fmt.Errorf("location %q. NPC type is invalid", locname)
+			}
+		}
 	}
-	for npc_type, npc := range cfg.Npcs {
-		if len(strings.TrimSpace(npc.Name)) < 1 {
-			return nil, fmt.Errorf("npc %q. Name is required", npc_type)
+	for npcType, npc := range cfg.Npcs {
+		if npc.Base == npcType {
+			return nil, fmt.Errorf("npc %q. cannot use itself as base", npcType)
 		}
-		if len(strings.TrimSpace(npc.Description)) < 1 {
-			return nil, fmt.Errorf("npc %q. Description is required", npc_type)
-		}
-		if len(npc.Dialogue) < 1 {
-			return nil, fmt.Errorf("npc %q. Dialogue is required", npc_type)
+		if strings.TrimSpace(npc.Base) == "" {
+			if strings.TrimSpace(npc.Description) == "" {
+				return nil, fmt.Errorf("npc %q. Description is required", npcType)
+			}
+			if len(npc.Dialogue) < 1 {
+				return nil, fmt.Errorf("npc %q. Dialogue is required", npcType)
+			} else {
+				for _, d := range npc.Dialogue {
+					if strings.TrimSpace(d) == "" {
+						return nil, fmt.Errorf("npc %q. Npc's dialogue cannot be an empty string", npcType)
+					}
+				}
+			}
 		} else {
-			for _, d := range npc.Dialogue {
-				if strings.TrimSpace(d) == "" {
-					return nil, fmt.Errorf("npc %q. Npc's dialogue cannot be an empty string", npc_type)
+			baseNpc, ok := cfg.Npcs[npc.Base]
+			if !ok {
+				return nil, fmt.Errorf("npc %q. Base is not a valid NPC", npcType)
+			} else {
+				if strings.TrimSpace(npc.Description) == "" {
+					npc.Description = baseNpc.Description
+				}
+				if len(npc.Dialogue) < 1 {
+					npc.Dialogue = baseNpc.Dialogue
+				}
+				if npc.Stats.Hp == 0 {
+					npc.Stats.Hp = baseNpc.Stats.Hp
 				}
 			}
 		}
-		if len(npc.Location) < 1 {
-			return nil, fmt.Errorf("npc %q. Location is required", npc_type)
-		}
-		for _, loc := range npc.Location {
-			_, ok := cfg.World.Locations[loc]
-			if strings.TrimSpace(loc) == "" {
-				return nil, fmt.Errorf("npc %q. Location name cannot be an empty string", npc_type)
-			}
-			if !ok {
-				return nil, fmt.Errorf("npc %q. %v is not a valid location", npc_type, loc)
-			}
-		}
-		if npc.Stats.Hp <= 0 {
-			return nil, fmt.Errorf("npc %q. Hps should be greater than 0", npc_type)
-		}
+		cfg.Npcs[npcType] = npc
 	}
 	_, ok := cfg.World.Locations[cfg.Mechanics.StartLoc]
 	if !ok {
