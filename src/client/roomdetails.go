@@ -27,7 +27,23 @@ func roomdetails() (fyne.CanvasObject, *widget.Label) {
 
 func UpdateInfoRoom(infoBar *InfoBar, roomContent *widget.Label, lookView *engine.LookView){
 	infoBar.roomNameLabel.SetText("Room : " + lookView.Room)
-	content := fmt.Sprintf("ROOM DETAILS\n\tDescription: \n\tPlayers: %v\n\tItems: \n\tPCs:", strings.Join(lookView.Players, ", "))
+	itemList := []string{}
+	npcNameList := []string{}
+
+	for item, quantity := range lookView.Items{
+		str := fmt.Sprintf("%s x%d", item, quantity)
+		itemList = append(itemList, str)
+	}
+
+	for _, npc := range lookView.NPCs{
+		npcNameList = append(npcNameList, npc.Type)
+	}
+
+	playerStr := strings.Join(lookView.Players, ", ")
+	itemStr := strings.Join(itemList, ", ")
+	npcStr := strings.Join(npcNameList, ", ")
+
+	content := fmt.Sprintf("ROOM DETAILS\n\tDescription: \n\tPlayers: %s\n\tItems: %s\n\tNPCs: %s", playerStr, itemStr, npcStr)
 	roomContent.SetText(content)
 }
 
